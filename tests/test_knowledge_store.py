@@ -39,6 +39,14 @@ class KnowledgeStoreTests(unittest.TestCase):
             self.assertIn("Private", personal.search("sensor")[0]["content"])
             self.assertIn("Shared", team.search("sensor")[0]["content"])
 
+    def test_search_ignores_common_question_words(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = KnowledgeStore(Path(folder) / "knowledge.db")
+            store.add_memory("ROOTRONIX is the agriculture robot project.")
+            results = store.search("tell me about ROOTRONIX")
+            self.assertEqual(len(results), 1)
+            self.assertIn("ROOTRONIX", results[0]["content"])
+
     def test_like_fallback_works_without_fts(self):
         with tempfile.TemporaryDirectory() as folder:
             store = KnowledgeStore(Path(folder) / "knowledge.db")
