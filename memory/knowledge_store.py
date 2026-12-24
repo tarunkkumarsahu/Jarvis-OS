@@ -218,10 +218,15 @@ class KnowledgeStore:
         with closing(self._connect()) as connection:
             with connection:
                 if self._fts_enabled:
-                    connection.execute(
-                        "DELETE FROM knowledge_fts WHERE memory_id = ?",
+                    fts_rows = connection.execute(
+                        "SELECT rowid FROM knowledge_fts WHERE memory_id = ?",
                         (str(int(memory_id)),),
-                    )
+                    ).fetchall()
+                    for fts_row in fts_rows:
+                        connection.execute(
+                            "DELETE FROM knowledge_fts WHERE rowid = ?",
+                            (fts_row["rowid"],),
+                        )
                 cursor = connection.execute(
                     """
                     DELETE FROM knowledge_memories
