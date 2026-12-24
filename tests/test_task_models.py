@@ -21,12 +21,11 @@ class TaskPlanTests(unittest.TestCase):
                 }
             ],
         }
-        plan = TaskPlan.from_model_output(
-            json.dumps(payload), self.allowed_tools
-        )
+        plan = TaskPlan.from_model_output(json.dumps(payload), self.allowed_tools)
         self.assertEqual(plan.title, "Inspect workspace")
         self.assertEqual(plan.steps[0].tool_name, "list_files")
         self.assertEqual(plan.steps[0].arguments, {"directory": "."})
+        self.assertEqual(plan.steps[0].depends_on, [])
 
     def test_parse_fenced_json(self):
         fence = chr(96) * 3
@@ -37,6 +36,37 @@ class TaskPlanTests(unittest.TestCase):
         )
         plan = TaskPlan.from_model_output(raw, self.allowed_tools)
         self.assertEqual(plan.steps[0].tool_name, "current_time")
+
+    def test_prior_result_reference_creates_dependency(self):
+        payload = {
+            "goal": "Use the first result in the second step",
+            "steps": [
+                {"tool": "system_info", "arguments": {}},
+                {
+                    "tool": "list_files",
+                    "arguments": {
+                        "directory": {"$ref": "step-1.result.machine"}
+                    },
+                },
+            ],
+        }
+        plan = TaskPlan.from_model_output(json.dumps(payload), self.allowed_tools)
+        self.assertEqual(plan.steps[1].depends_on, ["step-1"])
+
+    def test_explicit_dependency_is_preserved(self):
+        payload = {
+            "goal": "Ordered operation",
+            "steps": [
+                {"tool": "system_info", "arguments": {}},
+                {
+                    "tool": "current_time",
+                    "arguments": {},
+                    "depends_on": ["step-1"],
+                },
+            ],
+        }
+        plan = TaskPlan.from_model_output(json.dumps(payload), self.allowed_tools)
+        self.assertEqual(plan.steps[1].depends_on, ["step-1"])
 
     def test_reject_unknown_tool(self):
         raw = '{"goal":"Do anything","steps":[{"tool":"run_shell","arguments":{}}]}'
@@ -61,6 +91,33 @@ class TaskPlanTests(unittest.TestCase):
         )
         with self.assertRaises(TaskValidationError):
             TaskPlan.from_model_output(raw, self.allowed_tools)
+
+    def test_reject_forward_or_missing_reference(self):
+        payload = {
+            "goal": "Use a result that does not exist yet",
+            "steps": [
+                {
+                    "tool": "list_files",
+                    "arguments": {"directory": {"$ref": "step-2.result.path"}},
+                }
+            ],
+        }
+        with self.assertRaises(TaskValidationError):
+            TaskPlan.from_model_output(json.dumps(payload), self.allowed_tools)
+
+    def test_reject_malformed_reference(self):
+        payload = {
+            "goal": "Bad reference",
+            "steps": [
+                {"tool": "system_info", "arguments": {}},
+                {
+                    "tool": "list_files",
+                    "arguments": {"directory": {"$ref": "step-1.arguments.path"}},
+                },
+            ],
+        }
+        with self.assertRaises(TaskValidationError):
+            TaskPlan.from_model_output(json.dumps(payload), self.allowed_tools)
 
 
 if __name__ == "__main__":
