@@ -124,11 +124,15 @@ class ToolRegistry:
     def focus_window(self, title: str):
         return self.computer.focus_window(title)
 
-    def click_ui_control(self, control_name: str):
-        return self.computer.click_ui_control(control_name)
+    def click_ui_control(self, control_name: str, expected_window_title: str):
+        return self.computer.click_ui_control(control_name, expected_window_title)
 
-    def set_text_in_control(self, control_name: str, text: str):
-        return self.computer.set_text_in_control(control_name, text)
+    def set_text_in_control(
+        self, control_name: str, text: str, expected_window_title: str
+    ):
+        return self.computer.set_text_in_control(
+            control_name, text, expected_window_title
+        )
 
     def execute(
         self,
@@ -321,20 +325,26 @@ class ToolRegistry:
             ),
             definition(
                 "click_ui_control",
-                "Click exactly one visible enabled semantic UI control in the active window by exact accessible name. "
-                "Requires approval. Inspect the active window first.",
-                {"control_name": {"type": "string", "maxLength": 160}},
-                ["control_name"],
-            ),
-            definition(
-                "set_text_in_control",
-                "Set text in exactly one visible, enabled, non-password Edit control in the active window. "
+                "Click exactly one visible enabled semantic UI control by exact accessible name, "
+                "only when the foreground window title still matches expected_window_title. "
                 "Requires approval. Inspect the active window first.",
                 {
                     "control_name": {"type": "string", "maxLength": 160},
-                    "text": {"type": "string", "maxLength": 4000},
+                    "expected_window_title": {"type": "string", "maxLength": 250},
                 },
-                ["control_name", "text"],
+                ["control_name", "expected_window_title"],
+            ),
+            definition(
+                "set_text_in_control",
+                "Set text in exactly one visible, enabled, non-password Edit control only when the "
+                "foreground window title still matches expected_window_title. Requires approval. "
+                "Inspect the active window first.",
+                {
+                    "control_name": {"type": "string", "maxLength": 160},
+                    "text": {"type": "string", "maxLength": 4000},
+                    "expected_window_title": {"type": "string", "maxLength": 250},
+                },
+                ["control_name", "text", "expected_window_title"],
             ),
         ]
 
