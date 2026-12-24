@@ -123,7 +123,7 @@ class KnowledgeStore:
         return memory_id
 
     def _search_fts(self, query: str, limit: int) -> list[dict[str, Any]]:
-        tokens = list(dict.fromkeys(_TOKEN_RE.findall(query.lower())))[:12]
+        tokens = _query_tokens(query)
         if not tokens:
             return []
         expression = " OR ".join(
