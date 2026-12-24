@@ -1,5 +1,6 @@
-"""Registry of explicitly permitted JARVIS tools."""
+"""Registry of explicitly permitted, read-only JARVIS tools."""
 import inspect
+from pathlib import Path
 from typing import Any
 
 from tools.file_tools import FileTools
@@ -7,7 +8,8 @@ from tools.system_tools import SystemTools
 
 
 class ToolRegistry:
-    def __init__(self):
+    def __init__(self, workspace_root: Path | None = None):
+        self.workspace_root = (workspace_root or Path.cwd()).resolve()
         self.tools = {
             "list_files": self.list_files,
             "system_info": self.system_info,
@@ -15,7 +17,13 @@ class ToolRegistry:
         }
 
     def list_files(self, directory: str = "."):
-        return FileTools.list_files(directory)
+        requested = Path(directory)
+        target = (self.workspace_root / requested).resolve()
+        try:
+            target.relative_to(self.workspace_root)
+        except ValueError:
+            return {"error": "Path is outside the JARVIS workspace and is not allowed."}
+        return FileTools.list_files(str(target))
 
     def system_info(self):
         return SystemTools.get_system_info()
@@ -47,15 +55,15 @@ class ToolRegistry:
                 "function": {
                     "name": "list_files",
                     "description": (
-                        "List files and directories in a directory. "
-                        "Use a path relative to the JARVIS working directory."
+                        "List files and directories inside the JARVIS workspace. "
+                        "Absolute paths and paths outside the workspace are blocked."
                     ),
                     "parameters": {
                         "type": "object",
                         "properties": {
                             "directory": {
                                 "type": "string",
-                                "description": "Directory path; defaults to the current directory.",
+                                "description": "Workspace-relative directory; defaults to the workspace root.",
                             }
                         },
                         "required": [],
