@@ -185,6 +185,7 @@ class JarvisWindow(QMainWindow):
         self._build_tasks()
         self._build_memory()
         self._build_settings()
+        self.navigate("chat")
         self._load_chat_history()
         self.refresh_tasks()
         self.refresh_memory()
