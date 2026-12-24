@@ -9,7 +9,8 @@ from tools.system_tools import SystemTools
 
 class ToolRegistry:
     def __init__(self, workspace_root: Path | None = None):
-        self.workspace_root = (workspace_root or Path.cwd()).resolve()
+        default_root = Path(__file__).resolve().parents[1]
+        self.workspace_root = (workspace_root or default_root).resolve()
         self.tools = {
             "list_files": self.list_files,
             "system_info": self.system_info,
