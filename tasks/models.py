@@ -57,7 +57,7 @@ class TaskStep:
             raise TaskValidationError(
                 f"Step {index} arguments are not valid JSON: {error}"
             ) from error
-        if len(encoded_arguments) > 4000:
+        if len(encoded_arguments) > 24000:
             raise TaskValidationError(f"Step {index} arguments are too large.")
 
         title = payload.get("title", f"Run {tool_name}")
