@@ -7,6 +7,25 @@ import threading
 from PySide6.QtCore import QThread, Signal
 
 
+def find_wake_model_key(model_names, phrase: str = "hey jarvis") -> str:
+    """Resolve the bundled model key across space/underscore/version variants."""
+    normalized = phrase.strip().lower().replace(" ", "_")
+    for name in model_names:
+        candidate = str(name).strip().lower().replace(" ", "_")
+        if normalized in candidate:
+            return str(name)
+    raise ValueError(f"No local wake-word model found for {phrase!r}.")
+
+
+def is_wake_score_triggered(
+    scores: dict[str, float],
+    model_key: str,
+    threshold: float,
+) -> bool:
+    """Apply the configured threshold to the selected model only."""
+    return float(scores.get(model_key, 0.0)) >= max(0.0, min(float(threshold), 1.0))
+
+
 class WakeWordWorker(QThread):
     """Listen locally for 'Hey Jarvis', then capture one spoken command.
 
@@ -59,15 +78,7 @@ class WakeWordWorker(QThread):
                 inference_framework="onnx",
                 vad_threshold=0.0,
             )
-            model_key = next(
-                (
-                    name for name in model.models
-                    if "hey_jarvis" in name.lower().replace(" ", "_")
-                ),
-                None,
-            )
-            if model_key is None:
-                raise RuntimeError("The Hey Jarvis model did not load correctly.")
+            model_key = find_wake_model_key(model.models.keys())
         except Exception as error:
             self.failed.emit(f"Could not load the local wake-word model: {error}")
             return
@@ -114,8 +125,7 @@ class WakeWordWorker(QThread):
                             patience={model_key: 2},
                             threshold={model_key: self.threshold},
                         )
-                        score = float(scores.get(model_key, 0.0))
-                        if score >= self.threshold:
+                        if is_wake_score_triggered(scores, model_key, self.threshold):
                             activated = True
                             break
             except Exception as error:
