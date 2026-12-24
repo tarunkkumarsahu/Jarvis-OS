@@ -842,3 +842,14 @@ The primary desktop entry point is now being developed on the **feature/v2-deskt
 The desktop experience connects the existing Brain, conversation history, task engine, knowledge memory, and provider status. Optional local voice components are listed in `requirements-voice.txt`; microphone transcription uses faster-whisper locally rather than a cloud speech API.
 
 See [Phase 04: Desktop Experience](docs/PHASE_04_DESKTOP_EXPERIENCE.md) for setup, voice prerequisites, and current boundaries.
+
+
+## V2 Development: Computer Use and Verified Task Flow
+
+The next capability layer is being developed on the **feature/v2-computer-agent** branch. It adds guarded Windows application/window inspection, allow-listed app launching, and approval-gated semantic UI actions. Task plans can pass structured results from earlier steps into later steps and record verification outcomes plus an execution event trail.
+
+Install optional Windows UI Automation with:
+
+    pip install -r requirements-computer.txt
+
+See [Phase 05: Computer Use](docs/PHASE_05_COMPUTER_USE.md) for permissions, setup, verification levels, and current boundaries.
