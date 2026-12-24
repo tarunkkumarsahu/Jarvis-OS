@@ -148,9 +148,9 @@ class TaskEngineTests(unittest.TestCase):
             TaskStatus.COMPLETED.value,
         )
 
-    def test_missing_result_dependency_stops_before_tool_call(self):
+    def test_missing_result_field_stops_before_dependent_tool_call(self):
         plan = TaskPlan(
-            goal="Dependency missing",
+            goal="Dependent result field is missing",
             title="Dependency test",
             steps=[
                 TaskStep(
@@ -158,7 +158,6 @@ class TaskEngineTests(unittest.TestCase):
                     title="First",
                     tool_name="produce",
                     arguments={},
-                    depends_on=[],
                 ),
                 TaskStep(
                     step_id="step-2",
@@ -170,17 +169,16 @@ class TaskEngineTests(unittest.TestCase):
             ],
         )
         task_id = self.engine.create(plan)
-        # Simulate a plan where the first step failed before producing an output.
-        self.store.set_task_status(task_id, TaskStatus.FAILED, error="previous error")
+        first_step_id = self.engine.get(task_id)["steps"][0]["step_id"]
+        from tasks.models import StepStatus
         self.store.set_step_status(
-            self.engine.get(task_id)["steps"][0]["step_id"],
-            __import__("tasks.models", fromlist=["StepStatus"]).StepStatus.FAILED,
-            error="previous error",
+            first_step_id, StepStatus.COMPLETED, result=None
         )
-        # Explicit retry of the first step is allowed, so it will produce the result.
+
         outcome = self.engine.run(task_id)
-        self.assertTrue(outcome["ok"])
-        self.assertEqual(len(self.registry.calls), 2)
+        self.assertFalse(outcome["ok"])
+        self.assertEqual(self.registry.calls, [])
+        self.assertIn("could not resolve field", outcome["message"])
 
     def test_failed_verification_prevents_completion(self):
         registry = FakeToolRegistry(
