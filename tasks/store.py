@@ -75,7 +75,7 @@ class TaskStore:
                         step_id,task_id,position,title,tool_name,arguments_json,
                         rationale,status
                     ) VALUES(?,?,?,?,?,?,?,?)""",
-                    (step.step_id, task_id, position, step.title,
+                    (f"{task_id}-{step.step_id}", task_id, position, step.title,
                      step.tool_name, json.dumps(step.arguments), step.rationale,
                      StepStatus.PENDING.value),
                 )
