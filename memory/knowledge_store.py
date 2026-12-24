@@ -7,7 +7,28 @@ from pathlib import Path
 from typing import Any
 
 
-_TOKEN_RE = re.compile(r"[\w-]{2,}", re.UNICODE)
+_TOKEN_RE = re.compile(r"[\\w-]{2,}", re.UNICODE)
+_STOPWORDS = {
+    "the", "and", "for", "with", "from", "that", "this", "these", "those",
+    "what", "which", "when", "where", "why", "how", "tell", "show", "give",
+    "about", "please", "could", "would", "should", "have", "has", "had",
+    "are", "was", "were", "been", "being", "is", "am", "be", "do", "does",
+    "did", "can", "you", "your", "yours", "our", "ours", "their", "them",
+    "they", "she", "her", "his", "him", "its", "not", "but", "into", "onto",
+    "then", "than", "also", "just", "some", "any", "all", "many", "much",
+    "more", "most", "very", "me", "my", "mine", "i", "we", "us", "a", "an",
+    "to", "of", "in", "on", "at", "by", "as", "or", "if", "hai", "hain",
+    "tha", "thi", "the", "ka", "ki", "ke", "ko", "kya", "kaise", "mujhe",
+    "mere", "mera", "meri", "hum", "ham", "aur", "ab", "ye", "vo", "woh",
+    "iska", "uska", "bata", "bta", "karo", "kar",
+}
+
+
+def _query_tokens(query: str) -> list[str]:
+    return [
+        token for token in dict.fromkeys(_TOKEN_RE.findall(query.lower()))
+        if token not in _STOPWORDS
+    ][:12]
 
 
 class KnowledgeStore:
@@ -146,7 +167,7 @@ class KnowledgeStore:
         return [dict(row) for row in rows]
 
     def _search_like(self, query: str, limit: int) -> list[dict[str, Any]]:
-        tokens = list(dict.fromkeys(_TOKEN_RE.findall(query.lower())))[:12]
+        tokens = _query_tokens(query)
         if not tokens:
             return []
         clauses = " OR ".join(
