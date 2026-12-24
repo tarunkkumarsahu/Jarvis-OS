@@ -19,7 +19,7 @@ This phase is a bounded task runner, not an unrestricted autonomous agent or bac
 - Approval checkpoints for tools classified as approval_required.
 - A restricted text-artifact tool that can create new .md, .txt, and .json files only inside generated/.
 - Existing files cannot be overwritten by the generated-file tool.
-- Task status, recent task listing, and cancellation commands.
+- Task status, recent task listing, and cancellation commands. Cancellation is available while a task is planned or paused for approval.
 
 ## Task commands
 
