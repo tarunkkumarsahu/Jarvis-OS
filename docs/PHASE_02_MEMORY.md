@@ -40,7 +40,7 @@ recall project
 forget project
 ```
 
-Key/value memories continue to be stored in the original JSON file and are also copied into the searchable knowledge store.
+Key/value memories remain in the original JSON file for compatibility and are included in the bounded saved-notes context. The memory search command checks those key/value notes as well as the searchable knowledge store; the values are not duplicated in SQLite.
 
 ## Storage and privacy
 
