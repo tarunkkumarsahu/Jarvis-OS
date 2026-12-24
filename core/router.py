@@ -50,15 +50,7 @@ class CommandRouter:
                 key, value = key.strip(), value.strip()
                 if not key or not value:
                     return "Both the memory key and value are required."
-                message = self.memory.remember(key, value)
-                memory_id = self.brain.knowledge.add_memory(
-                    f"{key}: {value}",
-                    category="personal",
-                    tags=[key],
-                    source="user",
-                    importance=4,
-                )
-                return f"{message}\nSearchable memory saved as #{memory_id}."
+                return self.memory.remember(key, value)
             memory_id = self.brain.knowledge.add_memory(
                 content,
                 category="general",
