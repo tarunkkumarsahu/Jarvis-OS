@@ -26,9 +26,10 @@ class Brain:
             limit=self.settings.history_messages,
         )
         messages = self.context.build_messages(history, user_input)
-        instructions = self.context.build_instructions(
-            self.memory.get_all()
-        )
+        saved_memory = self.memory.get_all()
+        if saved_memory == "I don't have any memories yet.":
+            saved_memory = ""
+        instructions = self.context.build_instructions(saved_memory)
 
         try:
             answer = self.providers.generate(
