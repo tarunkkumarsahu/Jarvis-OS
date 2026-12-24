@@ -815,3 +815,12 @@ The active development branch is [`feature/v2-intelligence-foundation`](https://
 Phase 01 introduces a local-first provider manager, iterative tool calling, SQLite conversation history, memory-aware context assembly, read-only workspace tools, and unit tests. Cloud fallback remains opt-in and is disabled by default.
 
 See [Phase 01 setup and scope](docs/PHASE_01_FOUNDATION.md) for installation, configuration, test commands, and current limitations.
+
+
+## V2 Development: Local Knowledge Memory
+
+The next milestone is being developed on [`feature/v2-memory-intelligence`](https://github.com/tarunkkumarsahu/Jarvis-OS/tree/feature/v2-memory-intelligence), stacked on the Phase 01 foundation branch.
+
+It adds a local SQLite knowledge store with FTS5 keyword search (and a LIKE fallback), tagged/category-based notes, bounded retrieval before model responses, and CLI commands to save, search, list, recall, and delete memories. This is full-text retrieval, not embedding-based semantic search.
+
+See [Phase 02: Local Knowledge Memory](docs/PHASE_02_MEMORY.md) for commands, privacy behaviour, and limitations.

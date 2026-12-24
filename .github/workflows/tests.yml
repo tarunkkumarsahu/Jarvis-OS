@@ -3,10 +3,11 @@ name: JARVIS unit tests
 on:
   push:
     branches:
-      - feature/v2-intelligence-foundation
+      - "feature/v2-*"
   pull_request:
     branches:
       - main
+      - "feature/v2-*"
 
 permissions:
   contents: read

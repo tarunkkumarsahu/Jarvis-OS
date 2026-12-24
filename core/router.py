@@ -32,21 +32,39 @@ class CommandRouter:
         if command in {"status", "provider status"}:
             return self.status()
 
-        if command == "memories":
-            return self.memory.get_all()
+        if command in {"memories", "memory list"}:
+            return self.list_memories()
+
+        if command.startswith("memory search "):
+            return self.search_memories(user_input[14:].strip())
+
+        if command.startswith("memory forget "):
+            return self.forget_knowledge(user_input[14:].strip())
 
         if command.startswith("remember "):
             content = user_input[9:].strip()
+            if not content:
+                return "Use: remember your note, or remember key = value"
             if "=" in content:
                 key, value = content.split("=", 1)
-                return self.memory.remember(key.strip(), value.strip())
-            return "Use: remember key = value"
+                key, value = key.strip(), value.strip()
+                if not key or not value:
+                    return "Both the memory key and value are required."
+                return self.memory.remember(key, value)
+            memory_id = self.brain.knowledge.add_memory(
+                content,
+                category="general",
+                source="user",
+                importance=3,
+            )
+            return f"I saved that as searchable memory #{memory_id}."
 
         if command.startswith("recall "):
-            return self.memory.recall(user_input[7:].strip())
+            return self.recall_memory(user_input[7:].strip())
 
         if command.startswith("forget "):
-            return self.memory.forget(user_input[7:].strip())
+            key = user_input[7:].strip()
+            return self.memory.forget(key)
 
         return self.brain.respond(user_input)
 
@@ -61,9 +79,12 @@ class CommandRouter:
             "  system info\n"
             "  list files\n"
             "  status\n"
+            "  remember your note\n"
             "  remember key = value\n"
-            "  recall key\n"
-            "  memories\n"
+            "  recall search terms\n"
+            "  memories / memory list\n"
+            "  memory search <terms>\n"
+            "  memory forget <id>\n"
             "  forget key\n"
             "  help\n"
             "  exit\n\n"
@@ -99,3 +120,64 @@ class CommandRouter:
             f"Cloud model: {info['cloud_model']}\n"
             f"Cloud fallback: {fallback}"
         )
+
+    @staticmethod
+    def _format_memories(items):
+        if not items:
+            return "I couldn't find a matching saved memory."
+        lines = []
+        for item in items:
+            tags = f" | tags: {item['tags']}" if item.get("tags") else ""
+            lines.append(
+                f"#{item['id']} [{item['category']}] {item['content']}{tags}"
+            )
+        return "\n".join(lines)
+
+    def list_memories(self):
+        legacy = self.memory.get_all()
+        recent = self.brain.knowledge.list_recent(limit=25)
+        parts = []
+        if legacy != "I don't have any memories yet.":
+            parts.append("Legacy key/value memories:\n" + legacy)
+        if recent:
+            parts.append(
+                "Searchable knowledge memories:\n"
+                + self._format_memories(recent)
+            )
+        return "\n\n".join(parts) or "I don't have any memories yet."
+
+    def search_memories(self, query):
+        if not query:
+            return "Use: memory search <terms>"
+
+        results = self.brain.knowledge.search(query, limit=10)
+        query_terms = [
+            token for token in query.lower().split()
+            if len(token) >= 2
+        ]
+        for key, value in self.memory.memory.items():
+            searchable = f"{key} {value}".lower()
+            if any(term in searchable for term in query_terms):
+                results.append({
+                    "id": f"legacy:{key}",
+                    "category": "legacy",
+                    "content": f"{key}: {value}",
+                    "tags": "key/value",
+                    "importance": 3,
+                })
+        return self._format_memories(results)
+
+    def recall_memory(self, query):
+        exact = self.memory.recall(query)
+        if exact != "I don't remember that yet.":
+            return exact
+        return self.search_memories(query)
+
+    def forget_knowledge(self, memory_id):
+        try:
+            identifier = int(memory_id)
+        except (TypeError, ValueError):
+            return "Use: memory forget <numeric-id>"
+        if self.brain.knowledge.delete(identifier):
+            return f"Deleted searchable memory #{identifier}."
+        return f"I couldn't find searchable memory #{identifier}."

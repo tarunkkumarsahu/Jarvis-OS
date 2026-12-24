@@ -1,10 +1,15 @@
-"""JARVIS intelligence engine: context, memory, provider routing, and tools."""
+"""JARVIS intelligence engine: context, persistent history, and local knowledge retrieval."""
+import logging
+
 from config.settings import Settings
 from core.context_manager import ContextManager
 from memory.conversation_store import ConversationStore
+from memory.knowledge_store import KnowledgeStore
 from memory.memory_manager import MemoryManager
 from providers.provider_manager import ProviderManager
 from tools.tool_registry import ToolRegistry
+
+logger = logging.getLogger(__name__)
 
 
 class Brain:
@@ -12,6 +17,10 @@ class Brain:
         self.settings = settings or Settings.from_env()
         self.memory = MemoryManager()
         self.history = ConversationStore(self.settings.database_path)
+        self.knowledge = KnowledgeStore(
+            self.settings.database_path,
+            namespace="personal",
+        )
         self.context = ContextManager()
         self.providers = ProviderManager(self.settings)
         self.tools = ToolRegistry()
@@ -26,10 +35,30 @@ class Brain:
             limit=self.settings.history_messages,
         )
         messages = self.context.build_messages(history, user_input)
+
         saved_memory = self.memory.get_all()
         if saved_memory == "I don't have any memories yet.":
             saved_memory = ""
-        instructions = self.context.build_instructions(saved_memory)
+
+        # Include a few recent user turns so short follow-ups can still retrieve
+        # memories about the topic already being discussed.
+        prior_user_turns = [
+            item["content"]
+            for item in history
+            if item.get("role") == "user"
+        ][-3:]
+        memory_query = " ".join(prior_user_turns + [user_input])[:2000]
+
+        try:
+            retrieved_memories = self.knowledge.search(memory_query, limit=5)
+        except Exception:
+            logger.exception("Local knowledge retrieval failed")
+            retrieved_memories = []
+
+        instructions = self.context.build_instructions(
+            saved_memory,
+            retrieved_memories,
+        )
 
         try:
             answer = self.providers.generate(

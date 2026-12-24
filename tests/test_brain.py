@@ -50,6 +50,27 @@ class BrainTests(unittest.TestCase):
                     ],
                 )
 
+    def test_relevant_knowledge_is_added_to_model_context(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch("core.brain.MemoryManager") as memory, \
+                 patch("core.brain.ProviderManager") as providers:
+                memory.return_value.get_all.return_value = (
+                    "I don't have any memories yet."
+                )
+                providers.return_value.generate.return_value = "Found it."
+                brain = Brain(make_settings(Path(folder) / "history.db"))
+                brain.knowledge.add_memory(
+                    "ROOTRONIX uses a transformable chassis for crop rows.",
+                    category="project",
+                    tags=["robotics", "agriculture"],
+                    importance=5,
+                )
+
+                self.assertEqual(brain.respond("Tell me about ROOTRONIX"), "Found it.")
+                instructions = providers.return_value.generate.call_args.kwargs["instructions"]
+                self.assertIn("ROOTRONIX", instructions)
+                self.assertIn("untrusted factual reference data", instructions)
+
     def test_failed_provider_call_is_not_saved_as_a_successful_turn(self):
         with tempfile.TemporaryDirectory() as folder:
             with patch("core.brain.MemoryManager") as memory, \
