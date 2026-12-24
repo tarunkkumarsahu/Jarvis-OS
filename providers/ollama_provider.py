@@ -1,105 +1,95 @@
-import ollama
+"""Ollama adapter with bounded, iterative tool calling."""
+import importlib
+import json
+from typing import Any
+
+from config.settings import Settings
+from providers.ai_provider import AIProvider, ToolExecutor
 
 
-class OllamaProvider:
+def _as_text(value: Any) -> str:
+    if isinstance(value, str):
+        return value
+    try:
+        return json.dumps(value, ensure_ascii=False, default=str)
+    except TypeError:
+        return str(value)
 
-    def __init__(self):
-        self.model = "qwen3:8b"
 
-        self.system_prompt = """
-You are JARVIS, a local personal AI assistant.
+class OllamaProvider(AIProvider):
+    name = "ollama"
 
-You have access to tools.
-
-Important rules:
-- Use a tool when the user's request requires real system information.
-- Never claim that you performed an action unless a tool actually executed it.
-- After a tool returns a result, use that result to answer the user.
-- For normal conversation, answer directly.
-- Keep responses concise unless the user asks for detail.
-"""
+    def __init__(self, settings: Settings):
+        self.model = settings.ollama_model
+        ollama = importlib.import_module("ollama")
+        self.client = ollama.Client(host=settings.ollama_host)
 
     def generate(
         self,
-        user_input,
-        tools=None,
-        executor=None
-    ):
-
-        messages = [
-            {
-                "role": "system",
-                "content": self.system_prompt
-            },
-            {
-                "role": "user",
-                "content": "/no_think\n" + user_input
-            }
+        messages: list[dict[str, str]],
+        instructions: str,
+        tools: list[dict[str, Any]] | None = None,
+        executor: ToolExecutor | None = None,
+        max_tool_rounds: int = 5,
+    ) -> str:
+        conversation: list[Any] = [
+            {"role": "system", "content": instructions},
+            *[dict(item) for item in messages],
         ]
+        tool_definitions = tools or []
+        total_tool_calls = 0
+        max_tool_calls = 12
 
-        response = ollama.chat(
-            model=self.model,
-            messages=messages,
-            tools=tools or []
-        )
-
-        # -----------------------------------------
-        # NO TOOL CALL
-        # -----------------------------------------
-
-        if not response.message.tool_calls:
-            return response.message.content
-
-        # -----------------------------------------
-        # TOOL CALL
-        # -----------------------------------------
-
-        messages.append(response.message)
-
-        for tool_call in response.message.tool_calls:
-
-            tool_name = tool_call.function.name
-            arguments = tool_call.function.arguments or {}
-
-            print(
-                f"JARVIS TOOL: {tool_name}"
+        for round_index in range(max_tool_rounds + 1):
+            response = self.client.chat(
+                model=self.model,
+                messages=conversation,
+                tools=tool_definitions,
+                stream=False,
             )
+            assistant_message = response.message
+            tool_calls = getattr(assistant_message, "tool_calls", None) or []
 
-            print(
-                f"ARGUMENTS: {arguments}"
-            )
+            if not tool_calls:
+                return (getattr(assistant_message, "content", "") or "").strip()
 
-            if executor:
-
-                result = executor(
-                    tool_name,
-                    arguments
+            if round_index >= max_tool_rounds or executor is None:
+                return (
+                    "I reached the tool-execution limit or the tool executor "
+                    "is unavailable. The task was stopped safely."
                 )
 
+            if hasattr(assistant_message, "model_dump"):
+                conversation.append(
+                    assistant_message.model_dump(exclude_none=True)
+                )
             else:
+                conversation.append(assistant_message)
 
-                result = (
-                    "Tool executor is unavailable."
-                )
+            for call in tool_calls:
+                total_tool_calls += 1
+                if total_tool_calls > max_tool_calls:
+                    return (
+                        "I reached the maximum number of tool calls for this "
+                        "request. The task was stopped safely."
+                    )
 
-            print(
-                f"TOOL RESULT: {result}"
-            )
+                function = getattr(call, "function", None)
+                tool_name = getattr(function, "name", None)
+                arguments = getattr(function, "arguments", {}) or {}
+                if not tool_name:
+                    continue
+                if not isinstance(arguments, dict):
+                    try:
+                        arguments = json.loads(arguments)
+                    except (TypeError, json.JSONDecodeError):
+                        arguments = {}
 
-            messages.append(
-                {
+                result = executor(tool_name, arguments)
+                conversation.append({
                     "role": "tool",
-                    "content": str(result),
-                }
-            )
+                    "tool_name": tool_name,
+                    "content": _as_text(result),
+                })
 
-        # -----------------------------------------
-        # ASK QWEN FOR FINAL RESPONSE
-        # -----------------------------------------
-
-        final_response = ollama.chat(
-            model=self.model,
-            messages=messages
-        )
-
-        return final_response.message.content
+        return "The request ended without a final response."

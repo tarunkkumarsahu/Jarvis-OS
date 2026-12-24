@@ -804,3 +804,14 @@ Hard to build.
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:00151C,50:003847,100:00E5FF&height=120&section=footer" width="100%"/>
 
 </div>
+
+
+---
+
+## V2 Development: Intelligence Foundation
+
+The active development branch is [`feature/v2-intelligence-foundation`](https://github.com/tarunkkumarsahu/Jarvis-OS/tree/feature/v2-intelligence-foundation).
+
+Phase 01 introduces a local-first provider manager, iterative tool calling, SQLite conversation history, memory-aware context assembly, read-only workspace tools, and unit tests. Cloud fallback remains opt-in and is disabled by default.
+
+See [Phase 01 setup and scope](docs/PHASE_01_FOUNDATION.md) for installation, configuration, test commands, and current limitations.

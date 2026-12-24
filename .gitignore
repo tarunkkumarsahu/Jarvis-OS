@@ -25,3 +25,13 @@ Thumbs.db
 
 # Local model data
 Qwen3 8B/
+
+# Local user memory and chat history (never commit personal data)
+memory/data/*.json
+memory/data/*.db
+memory/data/*.db-*
+
+# Test / coverage output
+.pytest_cache/
+.coverage
+htmlcov/
