@@ -3,28 +3,49 @@ import inspect
 from pathlib import Path
 from typing import Any
 
+from tools.computer_use import ComputerUseService
 from tools.file_tools import FileTools
 from tools.system_tools import SystemTools
 
 
 class ToolRegistry:
-    # Permission is defined by the application, never by a model-generated plan.
-    # New tools must be explicitly classified before task execution can use them.
+    # Permissions are application-owned. Model output cannot elevate privileges.
     TOOL_POLICIES = {
         "list_files": "read_only",
         "system_info": "read_only",
         "current_time": "read_only",
+        "list_available_applications": "read_only",
+        "list_running_processes": "read_only",
+        "list_open_windows": "read_only",
+        "inspect_active_window": "read_only",
         "create_text_file": "approval_required",
+        "launch_application": "approval_required",
+        "focus_window": "approval_required",
+        "click_ui_control": "approval_required",
+        "set_text_in_control": "approval_required",
     }
 
-    def __init__(self, workspace_root: Path | None = None):
+    def __init__(
+        self,
+        workspace_root: Path | None = None,
+        computer_service: ComputerUseService | None = None,
+    ):
         default_root = Path(__file__).resolve().parents[1]
         self.workspace_root = (workspace_root or default_root).resolve()
+        self.computer = computer_service or ComputerUseService()
         self.tools = {
             "list_files": self.list_files,
             "system_info": self.system_info,
             "current_time": self.current_time,
             "create_text_file": self.create_text_file,
+            "list_available_applications": self.list_available_applications,
+            "list_running_processes": self.list_running_processes,
+            "list_open_windows": self.list_open_windows,
+            "inspect_active_window": self.inspect_active_window,
+            "launch_application": self.launch_application,
+            "focus_window": self.focus_window,
+            "click_ui_control": self.click_ui_control,
+            "set_text_in_control": self.set_text_in_control,
         }
 
     def list_files(self, directory: str = "."):
@@ -85,7 +106,37 @@ class ToolRegistry:
     def current_time(self):
         return SystemTools.get_time()
 
-    def execute(self, tool_name: str, arguments: dict[str, Any] | None = None, *, approved: bool = False):
+    def list_available_applications(self):
+        return self.computer.list_available_applications()
+
+    def list_running_processes(self, limit: int = 40):
+        return self.computer.list_running_processes(limit=limit)
+
+    def list_open_windows(self):
+        return self.computer.list_open_windows()
+
+    def inspect_active_window(self):
+        return self.computer.inspect_active_window()
+
+    def launch_application(self, application: str):
+        return self.computer.launch_application(application)
+
+    def focus_window(self, title: str):
+        return self.computer.focus_window(title)
+
+    def click_ui_control(self, control_name: str):
+        return self.computer.click_ui_control(control_name)
+
+    def set_text_in_control(self, control_name: str, text: str):
+        return self.computer.set_text_in_control(control_name, text)
+
+    def execute(
+        self,
+        tool_name: str,
+        arguments: dict[str, Any] | None = None,
+        *,
+        approved: bool = False,
+    ):
         tool = self.tools.get(tool_name)
         if tool is None:
             return {"error": f"Unknown tool: {tool_name}"}
@@ -101,103 +152,204 @@ class ToolRegistry:
 
         try:
             inspect.signature(tool).bind(**arguments)
-            return tool(**arguments)
+            result = tool(**arguments)
+            return result
         except TypeError as error:
             return {"error": f"Invalid arguments for {tool_name}: {error}"}
         except Exception as error:
             return {"error": f"Tool execution failed: {error}"}
 
+    def verify(
+        self,
+        tool_name: str,
+        arguments: dict[str, Any],
+        result: Any,
+    ) -> dict[str, Any]:
+        """Report the strength of verification without overstating action success."""
+        if isinstance(result, dict) and "error" in result:
+            return {
+                "ok": False,
+                "level": "failed",
+                "message": str(result["error"]),
+            }
+
+        if tool_name == "focus_window":
+            try:
+                active = self.computer.inspect_active_window()
+                title = active.get("title", "")
+                expected = arguments.get("title", "")
+                matched = title == expected
+                return {
+                    "ok": matched,
+                    "level": "state_readback",
+                    "message": (
+                        f"Active window is {title!r}."
+                        if matched else f"Expected {expected!r}, active window is {title!r}."
+                    ),
+                }
+            except Exception as error:
+                return {"ok": False, "level": "state_readback", "message": str(error)}
+
+        if tool_name == "set_text_in_control":
+            matched = (
+                isinstance(result, dict)
+                and result.get("value") == arguments.get("text")
+                and result.get("verification") == "readback_match"
+            )
+            return {
+                "ok": matched,
+                "level": "state_readback",
+                "message": (
+                    "The edit control returned the requested text."
+                    if matched else "Text read-back did not match the requested value."
+                ),
+            }
+
+        if tool_name == "launch_application":
+            return {
+                "ok": isinstance(result, dict) and bool(result.get("started")),
+                "level": "launch_acknowledgement",
+                "message": (
+                    "Windows accepted the application launch request; "
+                    "the application window should be checked separately."
+                ),
+            }
+
+        if tool_name == "click_ui_control":
+            return {
+                "ok": isinstance(result, dict) and result.get("verification") == "input_dispatched",
+                "level": "input_dispatch",
+                "message": (
+                    "The click input was dispatched. The resulting application "
+                    "state was not independently verified."
+                ),
+            }
+
+        return {
+            "ok": True,
+            "level": "tool_acknowledgement",
+            "message": "The registered tool returned without an error.",
+        }
+
     def get_tool_definitions(self):
+        no_args = {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": False,
+        }
+
+        def definition(name, description, properties, required=None):
+            return {
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": description,
+                    "parameters": {
+                        "type": "object",
+                        "properties": properties,
+                        "required": required or [],
+                        "additionalProperties": False,
+                    },
+                },
+            }
+
         return [
-            {
-                "type": "function",
-                "function": {
-                    "name": "list_files",
-                    "description": (
-                        "List files and directories inside the JARVIS workspace. "
-                        "Absolute paths and paths outside the workspace are blocked."
-                    ),
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "directory": {
-                                "type": "string",
-                                "description": "Workspace-relative directory; defaults to the workspace root.",
-                            }
-                        },
-                        "required": [],
-                        "additionalProperties": False,
-                    },
+            definition(
+                "list_files",
+                "List files and directories inside the JARVIS workspace. "
+                "Absolute paths and paths outside the workspace are blocked.",
+                {"directory": {"type": "string", "description": "Workspace-relative directory."}},
+            ),
+            definition(
+                "system_info",
+                "Get operating system and basic hardware information.",
+                {},
+            ),
+            definition(
+                "current_time",
+                "Get the computer's current local time.",
+                {},
+            ),
+            definition(
+                "create_text_file",
+                "Create a new .md, .txt, or .json artifact under generated/. "
+                "Never overwrite an existing file. Requires user approval.",
+                {
+                    "path": {"type": "string", "description": "Relative path inside generated/."},
+                    "content": {"type": "string", "description": "Text content, max 20,000 characters."},
                 },
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "create_text_file",
-                    "description": (
-                        "Create a new .md, .txt, or .json artifact under the JARVIS "
-                        "workspace generated/ directory. Never overwrite an existing file. "
-                        "This action requires explicit user approval."
-                    ),
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "path": {
-                                "type": "string",
-                                "description": "Relative path under generated/, including an allowed file extension.",
-                            },
-                            "content": {
-                                "type": "string",
-                                "description": "Text content to write; maximum 20,000 characters.",
-                            },
-                        },
-                        "required": ["path", "content"],
-                        "additionalProperties": False,
-                    },
+                ["path", "content"],
+            ),
+            definition(
+                "list_available_applications",
+                "List the safe, supported desktop application catalog detected on this computer.",
+                {},
+            ),
+            definition(
+                "list_running_processes",
+                "List running process names and PIDs. Does not expose command lines or file paths.",
+                {"limit": {"type": "integer", "minimum": 1, "maximum": 100}},
+            ),
+            definition(
+                "list_open_windows",
+                "List visible desktop windows and their process IDs using Windows UI Automation.",
+                {},
+            ),
+            definition(
+                "inspect_active_window",
+                "Inspect the foreground window and its visible semantic UI controls. "
+                "Use this before attempting a UI interaction.",
+                {},
+            ),
+            definition(
+                "launch_application",
+                "Launch one application from the detected allow-list. No shell commands or arbitrary paths. Requires approval.",
+                {
+                    "application": {
+                        "type": "string",
+                        "enum": sorted(self.computer.application_paths.keys()),
+                    }
                 },
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "system_info",
-                    "description": "Get operating system and basic hardware information.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {},
-                        "required": [],
-                        "additionalProperties": False,
-                    },
+                ["application"],
+            ),
+            definition(
+                "focus_window",
+                "Focus a visible window by exact title. Requires approval.",
+                {"title": {"type": "string", "maxLength": 250}},
+                ["title"],
+            ),
+            definition(
+                "click_ui_control",
+                "Click exactly one visible enabled semantic UI control in the active window by exact accessible name. "
+                "Requires approval. Inspect the active window first.",
+                {"control_name": {"type": "string", "maxLength": 160}},
+                ["control_name"],
+            ),
+            definition(
+                "set_text_in_control",
+                "Set text in exactly one visible, enabled, non-password Edit control in the active window. "
+                "Requires approval. Inspect the active window first.",
+                {
+                    "control_name": {"type": "string", "maxLength": 160},
+                    "text": {"type": "string", "maxLength": 4000},
                 },
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "current_time",
-                    "description": "Get the computer's current local time.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {},
-                        "required": [],
-                        "additionalProperties": False,
-                    },
-                },
-            },
+                ["control_name", "text"],
+            ),
         ]
 
     def get_tool_names(self):
         return list(self.tools)
 
     def get_tool_policy(self, tool_name: str) -> str:
-        """Return a trusted policy label; unknown tools are blocked by default."""
         if tool_name not in self.tools:
             return "blocked"
         return self.TOOL_POLICIES.get(tool_name, "blocked")
 
     def get_task_tool_catalog(self):
-        """Return only tools that the task planner is allowed to propose."""
         catalog = []
-        for definition in self.get_tool_definitions():
-            function = definition["function"]
+        for definition_item in self.get_tool_definitions():
+            function = definition_item["function"]
             name = function["name"]
             policy = self.get_tool_policy(name)
             if policy == "blocked":
