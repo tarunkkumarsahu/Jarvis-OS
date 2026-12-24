@@ -1,5 +1,6 @@
 """SQLite-backed conversation history using only the Python standard library."""
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -16,20 +17,21 @@ class ConversationStore:
         return connection
 
     def _initialize(self):
-        with self._connect() as connection:
-            connection.execute("""
-                CREATE TABLE IF NOT EXISTS messages (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    conversation_id TEXT NOT NULL,
-                    role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
-                    content TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-            """)
-            connection.execute("""
-                CREATE INDEX IF NOT EXISTS idx_messages_conversation
-                ON messages(conversation_id, id)
-            """)
+        with closing(self._connect()) as connection:
+            with connection:
+                connection.execute("""
+                    CREATE TABLE IF NOT EXISTS messages (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        conversation_id TEXT NOT NULL,
+                        role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+                        content TEXT NOT NULL,
+                        created_at TEXT NOT NULL
+                    )
+                """)
+                connection.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_messages_conversation
+                    ON messages(conversation_id, id)
+                """)
 
     def add_message(self, conversation_id: str, role: str, content: str):
         if role not in {"user", "assistant"}:
@@ -38,21 +40,22 @@ class ConversationStore:
             raise TypeError("Message content must be text.")
 
         timestamp = datetime.now(timezone.utc).isoformat()
-        with self._connect() as connection:
-            connection.execute(
-                """
-                INSERT INTO messages (conversation_id, role, content, created_at)
-                VALUES (?, ?, ?, ?)
-                """,
-                (conversation_id, role, content, timestamp),
-            )
+        with closing(self._connect()) as connection:
+            with connection:
+                connection.execute(
+                    """
+                    INSERT INTO messages (conversation_id, role, content, created_at)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (conversation_id, role, content, timestamp),
+                )
 
     def get_recent(self, conversation_id: str, limit: int = 20):
         limit = max(0, min(int(limit), 500))
         if limit == 0:
             return []
 
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             rows = connection.execute(
                 """
                 SELECT role, content
@@ -70,14 +73,15 @@ class ConversationStore:
         ]
 
     def clear(self, conversation_id: str):
-        with self._connect() as connection:
-            connection.execute(
-                "DELETE FROM messages WHERE conversation_id = ?",
-                (conversation_id,),
-            )
+        with closing(self._connect()) as connection:
+            with connection:
+                connection.execute(
+                    "DELETE FROM messages WHERE conversation_id = ?",
+                    (conversation_id,),
+                )
 
     def count(self, conversation_id: str) -> int:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             row = connection.execute(
                 "SELECT COUNT(*) AS total FROM messages WHERE conversation_id = ?",
                 (conversation_id,),
