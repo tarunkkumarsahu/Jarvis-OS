@@ -96,7 +96,7 @@ class CommandRouter:
             "  task run <id>        - execute the saved plan\n"
             "  task status <id>     - inspect task and step progress\n"
             "  task approve <id>    - approve the next gated step\n"
-            "  task cancel <id>     - cancel a not-yet-running task\n"
+            "  task cancel <id>     - cancel a planned or paused task\n"
             "  tasks                - list recent tasks\n"
             "  hello / hi\n"
             "  time\n"
