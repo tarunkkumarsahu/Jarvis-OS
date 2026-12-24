@@ -1,0 +1,3 @@
+# Optional Windows semantic desktop automation.
+# Base JARVIS chat, memory, task planning, and app launching do not require this package.
+pywinauto>=0.6.9
