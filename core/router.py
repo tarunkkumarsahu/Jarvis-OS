@@ -149,9 +149,23 @@ class CommandRouter:
     def search_memories(self, query):
         if not query:
             return "Use: memory search <terms>"
-        return self._format_memories(
-            self.brain.knowledge.search(query, limit=10)
-        )
+
+        results = self.brain.knowledge.search(query, limit=10)
+        query_terms = [
+            token for token in query.lower().split()
+            if len(token) >= 2
+        ]
+        for key, value in self.memory.memory.items():
+            searchable = f"{key} {value}".lower()
+            if any(term in searchable for term in query_terms):
+                results.append({
+                    "id": f"legacy:{key}",
+                    "category": "legacy",
+                    "content": f"{key}: {value}",
+                    "tags": "key/value",
+                    "importance": 3,
+                })
+        return self._format_memories(results)
 
     def recall_memory(self, query):
         exact = self.memory.recall(query)
