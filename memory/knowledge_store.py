@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 
-_TOKEN_RE = re.compile(r"[\\w-]{2,}", re.UNICODE)
+_TOKEN_RE = re.compile(r"[\w-]{2,}", re.UNICODE)
 _STOPWORDS = {
     "the", "and", "for", "with", "from", "that", "this", "these", "those",
     "what", "which", "when", "where", "why", "how", "tell", "show", "give",
