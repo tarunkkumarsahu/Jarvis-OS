@@ -267,7 +267,7 @@ class ToolRegistry:
             ),
             definition(
                 "system_info",
-                "Get operating system and basic hardware information.",
+                "Get operating system, CPU, architecture, and NVIDIA GPU information (name, VRAM, temperature, and utilization when available).",
                 {},
             ),
             definition(
