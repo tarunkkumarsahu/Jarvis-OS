@@ -16,7 +16,9 @@ class FakeToolRegistry:
     def get_tool_policy(self, tool_name):
         return self.policies.get(tool_name, "blocked")
 
-    def execute(self, tool_name, arguments):
+    def execute(self, tool_name, arguments, *, approved=False):
+        if self.get_tool_policy(tool_name) == "approval_required" and not approved:
+            return {"error": "approval required"}
         self.calls.append((tool_name, arguments))
         return self.results.get(tool_name, {"tool": tool_name, "ok": True})
 
