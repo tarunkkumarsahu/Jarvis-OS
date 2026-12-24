@@ -4,6 +4,16 @@
 
 Move beyond a chat UI and isolated tool calls. This phase gives the task engine a controlled Windows desktop interface and lets later task steps consume structured results produced by earlier steps.
 
+## Voice activation
+
+The Assistant page includes an opt-in **Enable Hey JARVIS** toggle. When enabled, the microphone remains open for local wake-word detection. When the wake phrase is detected, JARVIS records one bounded command, transcribes it with the local faster-whisper adapter, and sends the transcript to the existing brain. Disabling the toggle stops the listener and releases the microphone. Audio frames are not written to disk or sent to a cloud transcription service.
+
+Install voice dependencies with:
+
+    pip install -r requirements-voice.txt
+
+The first wake-word setup downloads the pre-trained Hey Jarvis model; the first Whisper model use may also download its model. Both are cached for subsequent offline use. The bundled wake-word detector currently supports the English phrase “Hey Jarvis”; speech commands are transcribed locally. The pre-trained openWakeWord models are distributed under CC BY-NC-SA 4.0, so replace or separately license the wake-word model before commercial distribution.
+
 ## Desktop tools
 
 From the Assistant page, use the **Plan action** control to turn a natural-language request into a saved task. JARVIS shows the proposed steps and takes you to Task Center for review. Planning does not execute any step; sensitive steps wait for individual approval.
@@ -76,7 +86,7 @@ The model cannot elevate permissions. Normal chat tool-calling can inspect apps/
 - Control matching uses exact accessible names; ambiguous matches are rejected.
 - Click dispatch is not equivalent to verifying an application-level result.
 - No arbitrary keyboard shortcuts, coordinate clicks, browser DOM automation, shell command tool, or file deletion.
-- No always-on wake-word engine in this phase; the existing local voice feature remains push-to-talk.
+- Wake-word listening is opt-in and uses the bundled English 'Hey Jarvis' model; microphone capture remains active only while the toggle is enabled.
 - Tasks remain sequential and bounded to eight steps.
 - No multi-agent delegation or background task queue yet.
 
