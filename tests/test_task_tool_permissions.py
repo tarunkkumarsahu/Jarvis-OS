@@ -29,7 +29,7 @@ class TaskToolPermissionTests(unittest.TestCase):
             "create_text_file", arguments, approved=True
         )
         target = self.workspace / "generated" / "brief.md"
-        self.assertEqual(result["created"], "generated/brief.md")
+        self.assertEqual(Path(result["created"]).as_posix(), "generated/brief.md")
         self.assertEqual(target.read_text(encoding="utf-8"), "# First version")
 
         second = self.registry.execute(
