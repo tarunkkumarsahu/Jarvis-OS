@@ -6,6 +6,8 @@ Move beyond a chat UI and isolated tool calls. This phase gives the task engine 
 
 ## Desktop tools
 
+From the Assistant page, use the **Plan action** control to turn a natural-language request into a saved task. JARVIS shows the proposed steps and takes you to Task Center for review. Planning does not execute any step; sensitive steps wait for individual approval.
+
 ### Read-only inspection
 - List supported applications detected from a fixed application catalog.
 - List running process names and PIDs without exposing command lines or executable paths.
@@ -42,7 +44,7 @@ A later step may use a value returned by an earlier tool:
 
 Nested objects and arrays are supported. References may only target earlier steps and must follow the step-N.result form. The task parser automatically includes referenced steps in the dependency set and rejects missing, future, or malformed references.
 
-TaskStore persists the dependency list, tool result, verification result, and an event history for every task.
+TaskStore persists the dependency list, tool result, verification result, and an event history for every task. The Task Center displays step dependencies, verification level, and recent events.
 
 ## Verification and recovery
 
