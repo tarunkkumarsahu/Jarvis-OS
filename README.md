@@ -833,3 +833,12 @@ The next milestone is the **feature/v2-task-orchestration** branch, based on the
 Phase 03 adds validated model-generated task plans, persistent task and step state, bounded sequential execution, and application-owned tool permissions. Plans can use the existing read-only tools; creation of new text artifacts under generated/ is approval-gated and cannot overwrite existing files.
 
 See [Phase 03: Task Orchestration](docs/PHASE_03_TASK_ORCHESTRATION.md) for task commands, the permission model, and current limitations.
+
+
+## V2 Development: Desktop Experience
+
+The primary desktop entry point is now being developed on the **feature/v2-desktop-experience** branch. Run `python main.py` to open the integrated PySide6 application, or double-click `run_jarvis.bat` on Windows to launch without a visible terminal window.
+
+The desktop experience connects the existing Brain, conversation history, task engine, knowledge memory, and provider status. Optional local voice components are listed in `requirements-voice.txt`; microphone transcription uses faster-whisper locally rather than a cloud speech API.
+
+See [Phase 04: Desktop Experience](docs/PHASE_04_DESKTOP_EXPERIENCE.md) for setup, voice prerequisites, and current boundaries.
