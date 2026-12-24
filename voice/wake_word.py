@@ -59,6 +59,15 @@ class WakeWordWorker(QThread):
                 inference_framework="onnx",
                 vad_threshold=0.0,
             )
+            model_key = next(
+                (
+                    name for name in model.models
+                    if "hey_jarvis" in name.lower().replace(" ", "_")
+                ),
+                None,
+            )
+            if model_key is None:
+                raise RuntimeError("The Hey Jarvis model did not load correctly.")
         except Exception as error:
             self.failed.emit(f"Could not load the local wake-word model: {error}")
             return
@@ -101,16 +110,12 @@ class WakeWordWorker(QThread):
                             continue
 
                         scores = model.predict(
-                            np.asarray(frame, dtype=np.int16).reshape(-1)
+                            np.asarray(frame, dtype=np.int16).reshape(-1),
+                            patience={model_key: 2},
+                            threshold={model_key: self.threshold},
+                            debounce_time=2.0,
                         )
-                        score = max(
-                            (
-                                float(value)
-                                for name, value in scores.items()
-                                if "hey_jarvis" in name.lower()
-                            ),
-                            default=0.0,
-                        )
+                        score = float(scores.get(model_key, 0.0))
                         if score >= self.threshold:
                             activated = True
                             break
