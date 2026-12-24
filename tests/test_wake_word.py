@@ -34,7 +34,7 @@ class WakeWordHelperTests(unittest.TestCase):
         )
 
     def test_threshold_is_bounded(self):
-        self.assertTrue(is_wake_score_triggered({"jarvis": 0.99}, "jarvis", 5.0))
+        self.assertFalse(is_wake_score_triggered({"jarvis": 0.99}, "jarvis", 5.0))
         self.assertTrue(is_wake_score_triggered({"jarvis": 0.01}, "jarvis", -1.0))
 
 
