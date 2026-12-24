@@ -1,5 +1,6 @@
 """SQLite persistence for JARVIS task plans and execution state."""
 import json
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
@@ -25,8 +26,15 @@ class TaskStore:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
+    @contextmanager
+    def _connection(self):
+        """Commit or roll back a transaction, then always close the SQLite handle."""
+        with closing(self._connect()) as connection:
+            with connection:
+                yield connection
+
     def _initialize(self):
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS tasks (
                     task_id TEXT PRIMARY KEY,
@@ -62,7 +70,7 @@ class TaskStore:
     def create(self, plan: TaskPlan) -> str:
         task_id = uuid4().hex[:12]
         timestamp = _now()
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 "INSERT INTO tasks(task_id,title,goal,status,created_at,updated_at) "
                 "VALUES(?,?,?,?,?,?)",
@@ -82,7 +90,7 @@ class TaskStore:
         return task_id
 
     def get(self, task_id: str) -> dict[str, Any] | None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             task = connection.execute(
                 "SELECT * FROM tasks WHERE task_id = ?", (task_id,)
             ).fetchone()
@@ -107,7 +115,7 @@ class TaskStore:
 
     def list_recent(self, limit: int = 10) -> list[dict[str, Any]]:
         limit = max(1, min(int(limit), 50))
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 "SELECT task_id,title,goal,status,created_at,updated_at,error "
                 "FROM tasks ORDER BY created_at DESC LIMIT ?", (limit,)
@@ -120,7 +128,7 @@ class TaskStore:
         status: TaskStatus,
         error: str | None = None,
     ) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 "UPDATE tasks SET status=?, updated_at=?, error=? WHERE task_id=?",
                 (status.value, _now(), error, task_id),
@@ -134,7 +142,7 @@ class TaskStore:
         error: str | None = None,
     ) -> None:
         encoded_result = None if result is None else json.dumps(result, default=str)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """UPDATE task_steps SET status=?, result_json=?, error=?
                    WHERE step_id=?""",
@@ -142,13 +150,13 @@ class TaskStore:
             )
 
     def approve_step(self, step_id: str) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 "UPDATE task_steps SET approved=1 WHERE step_id=?", (step_id,)
             )
 
     def cancel(self, task_id: str) -> bool:
-        with self._connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute(
                 """UPDATE tasks SET status=?, updated_at=?
                    WHERE task_id=? AND status IN (?,?)""",
