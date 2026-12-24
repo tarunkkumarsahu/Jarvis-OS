@@ -1,4 +1,4 @@
-"""Registry of explicitly permitted, read-only JARVIS tools."""
+"""Registry of explicitly permitted JARVIS tools and their permission levels."""
 import inspect
 from pathlib import Path
 from typing import Any
@@ -8,6 +8,14 @@ from tools.system_tools import SystemTools
 
 
 class ToolRegistry:
+    # Permission is defined by the application, never by a model-generated plan.
+    # New tools must be explicitly classified before task execution can use them.
+    TOOL_POLICIES = {
+        "list_files": "read_only",
+        "system_info": "read_only",
+        "current_time": "read_only",
+    }
+
     def __init__(self, workspace_root: Path | None = None):
         default_root = Path(__file__).resolve().parents[1]
         self.workspace_root = (workspace_root or default_root).resolve()
@@ -102,3 +110,29 @@ class ToolRegistry:
 
     def get_tool_names(self):
         return list(self.tools)
+
+    def get_tool_policy(self, tool_name: str) -> str:
+        """Return a trusted policy label; unknown tools are blocked by default."""
+        if tool_name not in self.tools:
+            return "blocked"
+        return self.TOOL_POLICIES.get(tool_name, "blocked")
+
+    def get_task_tool_catalog(self):
+        """Return only tools that the task planner is allowed to propose."""
+        catalog = []
+        for definition in self.get_tool_definitions():
+            function = definition["function"]
+            name = function["name"]
+            policy = self.get_tool_policy(name)
+            if policy == "blocked":
+                continue
+            catalog.append({
+                "name": name,
+                "description": function["description"],
+                "parameters": function["parameters"],
+                "permission": policy,
+            })
+        return catalog
+
+    def get_task_tool_names(self):
+        return {item["name"] for item in self.get_task_tool_catalog()}
