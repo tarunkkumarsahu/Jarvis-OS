@@ -572,14 +572,20 @@ class JarvisWindow(QMainWindow):
         self.voice_replies.setToolTip("Uses local pyttsx3 text-to-speech when installed.")
         self.send_button = QPushButton("Send")
         self.send_button.setObjectName("Primary")
+        self.plan_from_chat_button = QPushButton("Plan action")
+        self.plan_from_chat_button.setToolTip(
+            "Turn this request into an inspectable multi-step task. Sensitive actions require approval."
+        )
         controls.addWidget(self.listen_button)
         controls.addWidget(self.voice_replies)
         controls.addStretch()
+        controls.addWidget(self.plan_from_chat_button)
         controls.addWidget(self.send_button)
         composer_layout.addLayout(controls)
         layout.addWidget(composer)
 
         self.send_button.clicked.connect(self.send_message)
+        self.plan_from_chat_button.clicked.connect(self.plan_chat_task)
         self.chat_input.installEventFilter(self)
         self.listen_button.clicked.connect(self.listen_for_message)
         self._add_page(page)
@@ -642,6 +648,84 @@ class JarvisWindow(QMainWindow):
         QTimer.singleShot(30, lambda: self.chat_scroll.verticalScrollBar().setValue(
             self.chat_scroll.verticalScrollBar().maximum()
         ))
+
+    def plan_chat_task(self):
+        """Create a task from the current chat request instead of executing it blindly."""
+        goal = self.chat_input.toPlainText().strip()
+        if not goal or self._task_busy or self._chat_busy:
+            return
+
+        self.chat_input.clear()
+        self._append_message("user", goal)
+        self._task_busy = True
+        self.plan_from_chat_button.setEnabled(False)
+        self.global_status.setText("PLANNING ACTION")
+        self._start_worker(
+            self.brain.plan_task,
+            (goal,),
+            lambda task, original_goal=goal: self._on_chat_task_planned(
+                task, original_goal
+            ),
+            lambda error, original_goal=goal: self._on_chat_task_plan_error(
+                error, original_goal
+            ),
+        )
+
+    def _on_chat_task_planned(self, task: Any, original_goal: str):
+        self._task_busy = False
+        self.plan_from_chat_button.setEnabled(True)
+        task_id = task.get("task_id") if isinstance(task, dict) else None
+        lines = [
+            "I created an execution plan. Nothing has been executed yet.",
+            f"Task: {task.get('title', 'Untitled task')}",
+            f"Task ID: {task_id}",
+            "",
+            "Proposed steps:",
+        ]
+        for step in task.get("steps", []):
+            policy = self.brain.tools.get_tool_policy(step["tool_name"])
+            lines.append(
+                f"{step['position']}. {step['title']} "
+                f"({step['tool_name']} · {policy})"
+            )
+        lines.extend([
+            "",
+            "Review the plan in Task Center. Approval-required actions will pause "
+            "until you approve each step.",
+        ])
+        response = "\n".join(lines)
+        self._append_message("assistant", response)
+        try:
+            self.brain.history.add_message(
+                self.brain.settings.conversation_id, "user", original_goal
+            )
+            self.brain.history.add_message(
+                self.brain.settings.conversation_id, "assistant", response
+            )
+        except Exception as error:
+            self._set_status(f"Task saved; chat history could not be updated: {error}")
+
+        self.refresh_tasks()
+        self._select_task(task_id)
+        self.navigate("tasks")
+        self.global_status.setText("TASK PLAN READY")
+
+    def _on_chat_task_plan_error(self, error: str, original_goal: str):
+        self._task_busy = False
+        self.plan_from_chat_button.setEnabled(True)
+        response = f"I couldn't create a safe task plan: {error}"
+        self._append_message("assistant", response)
+        try:
+            self.brain.history.add_message(
+                self.brain.settings.conversation_id, "user", original_goal
+            )
+            self.brain.history.add_message(
+                self.brain.settings.conversation_id, "assistant", response
+            )
+        except Exception:
+            pass
+        self.global_status.setText("SYSTEM READY")
+        QMessageBox.warning(self, "Task planning failed", error)
 
     def send_message(self):
         message = self.chat_input.toPlainText().strip()
