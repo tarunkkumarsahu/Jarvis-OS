@@ -1,9 +1,12 @@
+"""Registry of explicitly permitted JARVIS tools."""
+import inspect
+from typing import Any
+
 from tools.file_tools import FileTools
 from tools.system_tools import SystemTools
 
 
 class ToolRegistry:
-
     def __init__(self):
         self.tools = {
             "list_files": self.list_files,
@@ -11,8 +14,8 @@ class ToolRegistry:
             "current_time": self.current_time,
         }
 
-    def list_files(self):
-        return FileTools.list_files()
+    def list_files(self, directory: str = "."):
+        return FileTools.list_files(directory)
 
     def system_info(self):
         return SystemTools.get_system_info()
@@ -20,21 +23,22 @@ class ToolRegistry:
     def current_time(self):
         return SystemTools.get_time()
 
-    def execute(self, tool_name, arguments=None):
+    def execute(self, tool_name: str, arguments: dict[str, Any] | None = None):
         tool = self.tools.get(tool_name)
-
         if tool is None:
-            return f"Unknown tool: {tool_name}"
+            return {"error": f"Unknown tool: {tool_name}"}
+
+        arguments = arguments or {}
+        if not isinstance(arguments, dict):
+            return {"error": "Tool arguments must be a JSON object."}
 
         try:
-            arguments = arguments or {}
+            inspect.signature(tool).bind(**arguments)
             return tool(**arguments)
-
-        except TypeError:
-            return tool()
-
+        except TypeError as error:
+            return {"error": f"Invalid arguments for {tool_name}: {error}"}
         except Exception as error:
-            return f"Tool execution failed: {error}"
+            return {"error": f"Tool execution failed: {error}"}
 
     def get_tool_definitions(self):
         return [
@@ -43,12 +47,19 @@ class ToolRegistry:
                 "function": {
                     "name": "list_files",
                     "description": (
-                        "List files and directories "
-                        "in the current JARVIS project directory."
+                        "List files and directories in a directory. "
+                        "Use a path relative to the JARVIS working directory."
                     ),
                     "parameters": {
                         "type": "object",
-                        "properties": {},
+                        "properties": {
+                            "directory": {
+                                "type": "string",
+                                "description": "Directory path; defaults to the current directory.",
+                            }
+                        },
+                        "required": [],
+                        "additionalProperties": False,
                     },
                 },
             },
@@ -56,13 +67,12 @@ class ToolRegistry:
                 "type": "function",
                 "function": {
                     "name": "system_info",
-                    "description": (
-                        "Get information about the computer "
-                        "operating system and hardware."
-                    ),
+                    "description": "Get operating system and basic hardware information.",
                     "parameters": {
                         "type": "object",
                         "properties": {},
+                        "required": [],
+                        "additionalProperties": False,
                     },
                 },
             },
@@ -70,16 +80,16 @@ class ToolRegistry:
                 "type": "function",
                 "function": {
                     "name": "current_time",
-                    "description": (
-                        "Get the current local time."
-                    ),
+                    "description": "Get the computer's current local time.",
                     "parameters": {
                         "type": "object",
                         "properties": {},
+                        "required": [],
+                        "additionalProperties": False,
                     },
                 },
             },
         ]
 
     def get_tool_names(self):
-        return list(self.tools.keys())
+        return list(self.tools)
