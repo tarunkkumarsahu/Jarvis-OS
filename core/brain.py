@@ -1,18 +1,55 @@
-from providers.ollama_provider import OllamaProvider
+"""JARVIS intelligence engine: context, memory, provider routing, and tools."""
+from config.settings import Settings
+from core.context_manager import ContextManager
+from memory.conversation_store import ConversationStore
+from memory.memory_manager import MemoryManager
+from providers.provider_manager import ProviderManager
 from tools.tool_registry import ToolRegistry
 
 
 class Brain:
-
-    def __init__(self):
-
-        self.provider = OllamaProvider()
+    def __init__(self, settings: Settings | None = None):
+        self.settings = settings or Settings.from_env()
+        self.memory = MemoryManager()
+        self.history = ConversationStore(self.settings.database_path)
+        self.context = ContextManager()
+        self.providers = ProviderManager(self.settings)
         self.tools = ToolRegistry()
 
-    def respond(self, user_input):
+    def respond(self, user_input: str) -> str:
+        user_input = user_input.strip()
+        if not user_input:
+            return "Please enter a message."
 
-        return self.provider.generate(
-            user_input,
-            tools=self.tools.get_tool_definitions(),
-            executor=self.tools.execute
+        history = self.history.get_recent(
+            self.settings.conversation_id,
+            limit=self.settings.history_messages,
         )
+        messages = self.context.build_messages(history, user_input)
+        instructions = self.context.build_instructions(
+            self.memory.get_all()
+        )
+
+        try:
+            answer = self.providers.generate(
+                messages=messages,
+                instructions=instructions,
+                tools=self.tools.get_tool_definitions(),
+                executor=self.tools.execute,
+            )
+        except Exception as error:
+            return (
+                "JARVIS could not complete this request.\n"
+                f"Reason: {error}"
+            )
+
+        if not answer:
+            answer = "I could not produce a response for that request."
+
+        self.history.add_message(
+            self.settings.conversation_id, "user", user_input
+        )
+        self.history.add_message(
+            self.settings.conversation_id, "assistant", answer
+        )
+        return answer
