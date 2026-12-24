@@ -51,8 +51,13 @@ class ToolRegistry:
         if requested.suffix.lower() not in {".md", ".txt", ".json"}:
             return {"error": "Only .md, .txt, and .json files can be generated."}
 
-        generated_root = (self.workspace_root / "generated").resolve()
-        generated_root.mkdir(parents=True, exist_ok=True)
+        generated_candidate = self.workspace_root / "generated"
+        generated_candidate.mkdir(parents=True, exist_ok=True)
+        generated_root = generated_candidate.resolve()
+        try:
+            generated_root.relative_to(self.workspace_root)
+        except ValueError:
+            return {"error": "The generated/ directory must remain inside the JARVIS workspace."}
         target = (generated_root / requested).resolve()
         try:
             target.relative_to(generated_root)
