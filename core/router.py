@@ -91,35 +91,35 @@ class CommandRouter:
 
     def help(self):
         return (
-            "JARVIS commands:\\n"
-            "  task plan <goal>     - generate and save a bounded execution plan\\n"
-            "  task run <id>        - execute the saved plan\\n"
-            "  task status <id>     - inspect task and step progress\\n"
-            "  task approve <id>    - approve the next gated step\\n"
-            "  task cancel <id>     - cancel a not-yet-running task\\n"
-            "  tasks                - list recent tasks\\n"
-            "  hello / hi\\n"
-            "  time\\n"
-            "  system info\\n"
-            "  list files\\n"
-            "  status\\n"
-            "  remember your note\\n"
-            "  remember key = value\\n"
-            "  recall search terms\\n"
-            "  memories / memory list\\n"
-            "  memory search <terms>\\n"
-            "  memory forget <id>\\n"
-            "  forget key\\n"
-            "  exit\\n\\n"
+            "JARVIS commands:\n"
+            "  task plan <goal>     - generate and save a bounded execution plan\n"
+            "  task run <id>        - execute the saved plan\n"
+            "  task status <id>     - inspect task and step progress\n"
+            "  task approve <id>    - approve the next gated step\n"
+            "  task cancel <id>     - cancel a not-yet-running task\n"
+            "  tasks                - list recent tasks\n"
+            "  hello / hi\n"
+            "  time\n"
+            "  system info\n"
+            "  list files\n"
+            "  status\n"
+            "  remember your note\n"
+            "  remember key = value\n"
+            "  recall search terms\n"
+            "  memories / memory list\n"
+            "  memory search <terms>\n"
+            "  memory forget <id>\n"
+            "  forget key\n"
+            "  exit\n\n"
             "You can also ask JARVIS questions in natural language."
         )
 
     def system_info(self):
         info = SystemTools.get_system_info()
         return (
-            f"System: {info['system']}\\n"
-            f"Release: {info['release']}\\n"
-            f"Machine: {info['machine']}\\n"
+            f"System: {info['system']}\n"
+            f"Release: {info['release']}\n"
+            f"Machine: {info['machine']}\n"
             f"Processor: {info['processor']}"
         )
 
@@ -137,10 +137,10 @@ class CommandRouter:
         active = info["last_used"] or "not used yet"
         fallback = "enabled" if info["cloud_fallback_enabled"] else "disabled"
         return (
-            f"Configured provider: {info['configured']}\\n"
-            f"Last used provider: {active}\\n"
-            f"Local model: {info['local_model']}\\n"
-            f"Cloud model: {info['cloud_model']}\\n"
+            f"Configured provider: {info['configured']}\n"
+            f"Last used provider: {active}\n"
+            f"Local model: {info['local_model']}\n"
+            f"Cloud model: {info['cloud_model']}\n"
             f"Cloud fallback: {fallback}"
         )
 
@@ -168,7 +168,7 @@ class CommandRouter:
             if step["rationale"]:
                 lines.append(f"     {step['rationale']}")
         lines.append(f"Review the plan, then run: task run {task['task_id']}")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     def run_task(self, task_id):
         if not task_id:
@@ -208,13 +208,13 @@ class CommandRouter:
             )
             if step.get("error"):
                 lines.append(f"     Error: {step['error']}")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     def list_tasks(self):
         tasks = self.brain.tasks.list_recent()
         if not tasks:
             return "No tasks have been created yet."
-        return "\\n".join(
+        return "\n".join(
             f"{item['task_id']} | {item['status']} | {item['title']}"
             for item in tasks
         )
@@ -230,11 +230,11 @@ class CommandRouter:
                     f"  {step['position']}. {step['title']} - {step['status']}"
                 )
                 if step.get("result") is not None:
-                    result = str(step["result"]).replace("\\n", " ")
+                    result = str(step["result"]).replace("\n", " ")
                     lines.append(f"     Result: {result[:350]}")
                 if step.get("error"):
                     lines.append(f"     Error: {step['error']}")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     @staticmethod
     def _format_memories(items):
@@ -246,20 +246,20 @@ class CommandRouter:
             lines.append(
                 f"#{item['id']} [{item['category']}] {item['content']}{tags}"
             )
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     def list_memories(self):
         legacy = self.memory.get_all()
         recent = self.brain.knowledge.list_recent(limit=25)
         parts = []
         if legacy != "I don't have any memories yet.":
-            parts.append("Legacy key/value memories:\\n" + legacy)
+            parts.append("Legacy key/value memories:\n" + legacy)
         if recent:
             parts.append(
-                "Searchable knowledge memories:\\n"
+                "Searchable knowledge memories:\n"
                 + self._format_memories(recent)
             )
-        return "\\n\\n".join(parts) or "I don't have any memories yet."
+        return "\n\n".join(parts) or "I don't have any memories yet."
 
     def search_memories(self, query):
         if not query:
