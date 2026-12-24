@@ -35,6 +35,13 @@ class Settings:
                 "AI_PROVIDER must be one of: ollama, openai, auto."
             )
 
+        project_root = Path(__file__).resolve().parents[1]
+        database_path = Path(
+            os.getenv("JARVIS_DB_PATH", "memory/data/conversations.db")
+        )
+        if not database_path.is_absolute():
+            database_path = project_root / database_path
+
         return cls(
             ai_provider=provider,
             ollama_model=os.getenv("OLLAMA_MODEL", "qwen3:8b").strip(),
@@ -57,10 +64,5 @@ class Settings:
             conversation_id=os.getenv(
                 "JARVIS_CONVERSATION_ID", "default"
             ).strip() or "default",
-            database_path=Path(
-                os.getenv(
-                    "JARVIS_DB_PATH",
-                    "memory/data/conversations.db"
-                )
-            ),
+            database_path=database_path,
         )
