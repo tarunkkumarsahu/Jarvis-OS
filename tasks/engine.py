@@ -84,7 +84,7 @@ class TaskEngine:
 
             self.store.set_step_status(step["step_id"], StepStatus.RUNNING)
             result = self.tool_registry.execute(
-                step["tool_name"], step["arguments"]
+                step["tool_name"], step["arguments"], approved=step["approved"]
             )
             if isinstance(result, dict) and "error" in result:
                 error = str(result["error"])
