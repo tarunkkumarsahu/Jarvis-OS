@@ -1,5 +1,4 @@
 from tools.system_tools import SystemTools
-from tools.file_tools import FileTools
 from memory.memory_manager import MemoryManager
 from core.brain import Brain
 
@@ -87,7 +86,7 @@ class CommandRouter:
         return "I am JARVIS, your personal AI system."
 
     def list_files(self):
-        return FileTools.list_files()
+        return self.brain.tools.list_files()
 
     def status(self):
         info = self.brain.providers.status()
