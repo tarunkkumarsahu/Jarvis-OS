@@ -40,8 +40,17 @@ class Brain:
         if saved_memory == "I don't have any memories yet.":
             saved_memory = ""
 
+        # Include a few recent user turns so short follow-ups can still retrieve
+        # memories about the topic already being discussed.
+        prior_user_turns = [
+            item["content"]
+            for item in history
+            if item.get("role") == "user"
+        ][-3:]
+        memory_query = " ".join(prior_user_turns + [user_input])[:2000]
+
         try:
-            retrieved_memories = self.knowledge.search(user_input, limit=5)
+            retrieved_memories = self.knowledge.search(memory_query, limit=5)
         except Exception:
             logger.exception("Local knowledge retrieval failed")
             retrieved_memories = []
