@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import psutil
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QRectF
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -196,13 +196,13 @@ class CoreOrb(QWidget):
         glow.setColorAt(1.0, QColor(7, 16, 24, 0))
         painter.setPen(Qt.NoPen)
         painter.setBrush(QBrush(glow))
-        painter.drawEllipse(cx - 84, cy - 84, 168, 168)
+        painter.drawEllipse(QRectF(cx - 84, cy - 84, 168, 168))
 
         painter.setBrush(Qt.NoBrush)
         painter.setPen(QPen(QColor(CYAN_DIM), 1.2))
-        painter.drawEllipse(cx - 72, cy - 72, 144, 144)
+        painter.drawEllipse(QRectF(cx - 72, cy - 72, 144, 144))
         painter.setPen(QPen(QColor(BORDER), 2))
-        painter.drawEllipse(cx - 60, cy - 60, 120, 120)
+        painter.drawEllipse(QRectF(cx - 60, cy - 60, 120, 120))
 
         ring_pen = QPen(QColor(CYAN if self.active else CYAN_DIM), 3)
         painter.setPen(ring_pen)
@@ -222,7 +222,7 @@ class CoreOrb(QWidget):
         inner.setColorAt(1.0, QColor("#062d42"))
         painter.setBrush(QBrush(inner))
         painter.setPen(QPen(QColor("#79f2ff"), 1))
-        painter.drawEllipse(cx - 34, cy - 34, 68, 68)
+        painter.drawEllipse(QRectF(cx - 34, cy - 34, 68, 68))
 
         painter.setPen(QColor(TEXT))
         font = QFont("Segoe UI", 8)
