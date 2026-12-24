@@ -14,6 +14,7 @@ class ToolRegistry:
         "list_files": "read_only",
         "system_info": "read_only",
         "current_time": "read_only",
+        "create_text_file": "approval_required",
     }
 
     def __init__(self, workspace_root: Path | None = None):
@@ -23,6 +24,7 @@ class ToolRegistry:
             "list_files": self.list_files,
             "system_info": self.system_info,
             "current_time": self.current_time,
+            "create_text_file": self.create_text_file,
         }
 
     def list_files(self, directory: str = "."):
@@ -34,16 +36,59 @@ class ToolRegistry:
             return {"error": "Path is outside the JARVIS workspace and is not allowed."}
         return FileTools.list_files(str(target))
 
+    def create_text_file(self, path: str, content: str):
+        """Create a new text artifact inside generated/; never overwrite."""
+        if not isinstance(path, str) or not path.strip():
+            return {"error": "A relative file path is required."}
+        if not isinstance(content, str):
+            return {"error": "File content must be text."}
+        if len(content) > 20000:
+            return {"error": "Generated file content is limited to 20,000 characters."}
+
+        requested = Path(path)
+        if requested.is_absolute() or ".." in requested.parts:
+            return {"error": "Only safe relative paths inside generated/ are allowed."}
+        if requested.suffix.lower() not in {".md", ".txt", ".json"}:
+            return {"error": "Only .md, .txt, and .json files can be generated."}
+
+        generated_root = (self.workspace_root / "generated").resolve()
+        generated_root.mkdir(parents=True, exist_ok=True)
+        target = (generated_root / requested).resolve()
+        try:
+            target.relative_to(generated_root)
+        except ValueError:
+            return {"error": "The target path escapes the generated/ directory."}
+        if not target.parent.is_dir():
+            return {"error": "The target subdirectory does not exist inside generated/."}
+
+        try:
+            with target.open("x", encoding="utf-8", newline="\n") as file:
+                file.write(content)
+        except FileExistsError:
+            return {"error": "That file already exists; JARVIS will not overwrite it."}
+        except OSError as error:
+            return {"error": f"Could not create the file: {error}"}
+
+        return {
+            "created": str(target.relative_to(self.workspace_root)),
+            "characters": len(content),
+        }
+
     def system_info(self):
         return SystemTools.get_system_info()
 
     def current_time(self):
         return SystemTools.get_time()
 
-    def execute(self, tool_name: str, arguments: dict[str, Any] | None = None):
+    def execute(self, tool_name: str, arguments: dict[str, Any] | None = None, *, approved: bool = False):
         tool = self.tools.get(tool_name)
         if tool is None:
             return {"error": f"Unknown tool: {tool_name}"}
+        policy = self.get_tool_policy(tool_name)
+        if policy == "blocked":
+            return {"error": f"Tool {tool_name} is blocked by policy."}
+        if policy == "approval_required" and not approved:
+            return {"error": f"Tool {tool_name} requires explicit user approval."}
 
         arguments = arguments or {}
         if not isinstance(arguments, dict):
@@ -76,6 +121,32 @@ class ToolRegistry:
                             }
                         },
                         "required": [],
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "create_text_file",
+                    "description": (
+                        "Create a new .md, .txt, or .json artifact under the JARVIS "
+                        "workspace generated/ directory. Never overwrite an existing file. "
+                        "This action requires explicit user approval."
+                    ),
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "path": {
+                                "type": "string",
+                                "description": "Relative path under generated/, including an allowed file extension.",
+                            },
+                            "content": {
+                                "type": "string",
+                                "description": "Text content to write; maximum 20,000 characters.",
+                            },
+                        },
+                        "required": ["path", "content"],
                         "additionalProperties": False,
                     },
                 },
