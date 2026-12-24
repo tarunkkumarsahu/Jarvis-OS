@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 from core.brain import Brain
 from interface.workers import FunctionWorker
 from voice.local_voice import LocalVoiceManager
+from voice.wake_word import WakeWordWorker
 
 
 BG = "#071018"
@@ -243,6 +244,7 @@ class JarvisWindow(QMainWindow):
         self._chat_busy = False
         self._task_busy = False
         self._last_assistant_text = ""
+        self._wake_worker: WakeWordWorker | None = None
 
         self.setWindowTitle("JARVIS OS")
         self.setMinimumSize(1120, 720)
@@ -566,7 +568,11 @@ class JarvisWindow(QMainWindow):
         controls = QHBoxLayout()
         self.listen_button = QPushButton("🎙  Speak")
         self.listen_button.setToolTip(
-            "Local speech recognition. Optional faster-whisper and sounddevice packages are required."
+            "One-shot local speech recognition using faster-whisper."
+        )
+        self.wake_button = QPushButton("Enable Hey JARVIS")
+        self.wake_button.setToolTip(
+            "Opt in to continuous local wake-word detection. The microphone stays active until disabled."
         )
         self.voice_replies = QCheckBox("Speak replies aloud")
         self.voice_replies.setToolTip("Uses local pyttsx3 text-to-speech when installed.")
@@ -577,6 +583,7 @@ class JarvisWindow(QMainWindow):
             "Turn this request into an inspectable multi-step task. Sensitive actions require approval."
         )
         controls.addWidget(self.listen_button)
+        controls.addWidget(self.wake_button)
         controls.addWidget(self.voice_replies)
         controls.addStretch()
         controls.addWidget(self.plan_from_chat_button)
@@ -588,6 +595,7 @@ class JarvisWindow(QMainWindow):
         self.plan_from_chat_button.clicked.connect(self.plan_chat_task)
         self.chat_input.installEventFilter(self)
         self.listen_button.clicked.connect(self.listen_for_message)
+        self.wake_button.clicked.connect(self.toggle_wake_word)
         self._add_page(page)
 
     def eventFilter(self, watched, event):
@@ -766,6 +774,44 @@ class JarvisWindow(QMainWindow):
         self.core_orb.set_active(False)
         self.send_button.setEnabled(True)
         self.global_status.setText("SYSTEM READY")
+
+    def toggle_wake_word(self):
+        worker = self._wake_worker
+        if worker is not None and worker.isRunning():
+            self.wake_button.setEnabled(False)
+            self._set_status("Stopping wake-word listener and releasing microphone…")
+            worker.stop()
+            return
+
+        worker = WakeWordWorker(threshold=0.60, command_seconds=7, parent=self)
+        worker.state_changed.connect(self._on_wake_state)
+        worker.transcript_ready.connect(self._on_wake_transcript)
+        worker.failed.connect(self._on_wake_failed)
+        worker.finished.connect(self._on_wake_finished)
+        self._wake_worker = worker
+        self.wake_button.setText("Disable Hey JARVIS")
+        self.wake_button.setEnabled(True)
+        self._set_status("Starting local wake-word listener…")
+        worker.start()
+
+    def _on_wake_state(self, message: str):
+        self._set_status(message)
+
+    def _on_wake_transcript(self, transcript: str):
+        if not transcript.strip():
+            return
+        self.chat_input.setPlainText(transcript.strip())
+        self.send_message()
+
+    def _on_wake_failed(self, error: str):
+        self._set_status("Wake-word listener stopped")
+        QMessageBox.warning(self, "Wake-word listener", error)
+
+    def _on_wake_finished(self):
+        self._wake_worker = None
+        self.wake_button.setText("Enable Hey JARVIS")
+        self.wake_button.setEnabled(True)
+        self._set_status("Wake-word listener stopped")
 
     def listen_for_message(self):
         if self._chat_busy:
@@ -1201,6 +1247,18 @@ class JarvisWindow(QMainWindow):
         self.global_status.setText(str(message)[:100])
 
     def closeEvent(self, event):
+        wake_worker = self._wake_worker
+        if wake_worker is not None and wake_worker.isRunning():
+            wake_worker.stop()
+            if not wake_worker.wait(15000):
+                QMessageBox.warning(
+                    self,
+                    "JARVIS microphone is active",
+                    "The wake-word listener is still closing. Stop it from the Assistant page before exiting.",
+                )
+                event.ignore()
+                return
+
         running = [worker for worker in self._workers if worker.isRunning()]
         if running:
             QMessageBox.information(
