@@ -576,6 +576,10 @@ class JarvisWindow(QMainWindow):
         )
         self.voice_replies = QCheckBox("Speak replies aloud")
         self.voice_replies.setToolTip("Uses local pyttsx3 text-to-speech when installed.")
+        self.test_voice_button = QPushButton("Test voice")
+        self.test_voice_button.setToolTip(
+            "Play a short local speech sample without needing an AI response."
+        )
         self.send_button = QPushButton("Send")
         self.send_button.setObjectName("Primary")
         self.plan_from_chat_button = QPushButton("Plan action")
@@ -585,6 +589,7 @@ class JarvisWindow(QMainWindow):
         controls.addWidget(self.listen_button)
         controls.addWidget(self.wake_button)
         controls.addWidget(self.voice_replies)
+        controls.addWidget(self.test_voice_button)
         controls.addStretch()
         controls.addWidget(self.plan_from_chat_button)
         controls.addWidget(self.send_button)
@@ -596,6 +601,7 @@ class JarvisWindow(QMainWindow):
         self.chat_input.installEventFilter(self)
         self.listen_button.clicked.connect(self.listen_for_message)
         self.wake_button.clicked.connect(self.toggle_wake_word)
+        self.test_voice_button.clicked.connect(self.test_voice)
         self._add_page(page)
 
     def eventFilter(self, watched, event):
@@ -812,6 +818,28 @@ class JarvisWindow(QMainWindow):
         self.wake_button.setText("Enable Hey JARVIS")
         self.wake_button.setEnabled(True)
         self._set_status("Wake-word listener stopped")
+
+    def test_voice(self):
+        """Play a short local TTS sample, independently of the AI provider."""
+        if self._chat_busy or self.test_voice_button.isEnabled() is False:
+            return
+        self.test_voice_button.setEnabled(False)
+        self._set_status("JARVIS voice test • speaking locally")
+        self._start_worker(
+            LocalVoiceManager.speak,
+            ("Hello. I am JARVIS. Your local voice system is ready.",),
+            self._on_test_voice_done,
+            self._on_test_voice_error,
+        )
+
+    def _on_test_voice_done(self, _result: Any):
+        self.test_voice_button.setEnabled(True)
+        self._set_status("Voice test completed")
+
+    def _on_test_voice_error(self, error: str):
+        self.test_voice_button.setEnabled(True)
+        self._set_status("Voice test unavailable")
+        QMessageBox.warning(self, "JARVIS voice test", str(error))
 
     def listen_for_message(self):
         if self._chat_busy:
