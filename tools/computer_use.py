@@ -118,8 +118,13 @@ class WindowsUIBackend:
         active_title = active.window_text().strip()
         return {"focused": active_title == title, "title": active_title}
 
-    def click_control(self, name: str) -> dict[str, Any]:
+    def click_control(self, name: str, expected_window_title: str) -> dict[str, Any]:
         window = self._active_window()
+        actual_title = window.window_text().strip()
+        if actual_title != expected_window_title:
+            raise ComputerUseError(
+                f"Active window changed: expected {expected_window_title!r}, found {actual_title!r}."
+            )
         matches = []
         clickable_types = {
             "Button", "Hyperlink", "MenuItem", "TabItem", "CheckBox",
@@ -150,8 +155,13 @@ class WindowsUIBackend:
             "verification": "input_dispatched",
         }
 
-    def set_text(self, control_name: str, text: str) -> dict[str, Any]:
+    def set_text(self, control_name: str, text: str, expected_window_title: str) -> dict[str, Any]:
         window = self._active_window()
+        actual_title = window.window_text().strip()
+        if actual_title != expected_window_title:
+            raise ComputerUseError(
+                f"Active window changed: expected {expected_window_title!r}, found {actual_title!r}."
+            )
         matches = []
         for control in window.descendants():
             try:
@@ -313,14 +323,26 @@ class ComputerUseService:
             raise ComputerUseError("Provide an exact window title (1–250 characters).")
         return self._backend().focus_window(title.strip())
 
-    def click_ui_control(self, control_name: str) -> dict[str, Any]:
+    def click_ui_control(
+        self, control_name: str, expected_window_title: str
+    ) -> dict[str, Any]:
         if not control_name.strip() or len(control_name) > 160:
             raise ComputerUseError("Provide an exact UI control name.")
-        return self._backend().click_control(control_name.strip())
+        if not expected_window_title.strip() or len(expected_window_title) > 250:
+            raise ComputerUseError("Provide the exact inspected window title.")
+        return self._backend().click_control(
+            control_name.strip(), expected_window_title.strip()
+        )
 
-    def set_text_in_control(self, control_name: str, text: str) -> dict[str, Any]:
+    def set_text_in_control(
+        self, control_name: str, text: str, expected_window_title: str
+    ) -> dict[str, Any]:
         if not control_name.strip() or len(control_name) > 160:
             raise ComputerUseError("Provide the exact name of an edit control.")
         if not isinstance(text, str) or len(text) > 4000:
             raise ComputerUseError("Text must be at most 4,000 characters.")
-        return self._backend().set_text(control_name.strip(), text)
+        if not expected_window_title.strip() or len(expected_window_title) > 250:
+            raise ComputerUseError("Provide the exact inspected window title.")
+        return self._backend().set_text(
+            control_name.strip(), text, expected_window_title.strip()
+        )
