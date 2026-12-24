@@ -53,7 +53,7 @@ class WakeWordWorker(QThread):
             )
             # First use downloads the model files once; subsequent use reads
             # the cached local files. No audio is uploaded.
-            openwakeword.utils.download_models()
+            openwakeword.utils.download_models(model_names=["hey_jarvis_v0.1"])
             model = Model(
                 wakeword_models=["hey jarvis"],
                 inference_framework="onnx",
@@ -113,7 +113,6 @@ class WakeWordWorker(QThread):
                             np.asarray(frame, dtype=np.int16).reshape(-1),
                             patience={model_key: 2},
                             threshold={model_key: self.threshold},
-                            debounce_time=2.0,
                         )
                         score = float(scores.get(model_key, 0.0))
                         if score >= self.threshold:
