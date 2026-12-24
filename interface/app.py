@@ -867,8 +867,16 @@ class JarvisWindow(QMainWindow):
                 f"{step['position']}. {step['title']} — {step['status'].upper()}"
             )
             lines.append(f"   Tool: {step['tool_name']} | Permission: {policy}")
+            if step.get("depends_on"):
+                lines.append(f"   Depends on: {', '.join(step['depends_on'])}")
             if step.get("rationale"):
                 lines.append(f"   Why: {step['rationale']}")
+            if step.get("verification"):
+                check = step["verification"]
+                lines.append(
+                    f"   Verification: {check.get('level', 'unknown')} — "
+                    f"{check.get('message', '')}"
+                )
             if step.get("error"):
                 lines.append(f"   Error: {step['error']}")
             if step.get("result") is not None:
@@ -876,6 +884,12 @@ class JarvisWindow(QMainWindow):
             lines.append("")
         if task.get("error"):
             lines.extend(["TASK ERROR", task["error"]])
+        if task.get("events"):
+            lines.extend(["EXECUTION HISTORY", ""])
+            for event in task["events"][-25:]:
+                lines.append(
+                    f"{event['created_at']}  {event['event_type']}: {event['message']}"
+                )
         self.task_detail.setPlainText("\n".join(lines))
 
     def run_selected_task(self):
