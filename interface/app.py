@@ -8,7 +8,7 @@ from typing import Any
 
 import psutil
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -163,6 +163,76 @@ class MetricCard(QFrame):
     def update_value(self, value: str, caption: str):
         self.value.setText(value)
         self.caption.setText(caption)
+
+
+class CoreOrb(QWidget):
+    """Animated desktop core visual, driven by the live assistant state."""
+
+    def __init__(self):
+        super().__init__()
+        self.phase = 0
+        self.active = False
+        self.setFixedSize(220, 220)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(35)
+
+    def set_active(self, active: bool):
+        self.active = bool(active)
+        self.update()
+
+    def _tick(self):
+        self.phase = (self.phase + (4 if self.active else 2)) % 360
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        cx, cy = self.width() / 2, self.height() / 2
+
+        glow = QRadialGradient(cx, cy, 72)
+        glow.setColorAt(0.0, QColor(18, 145, 173, 115 if self.active else 75))
+        glow.setColorAt(0.45, QColor(11, 70, 91, 65))
+        glow.setColorAt(1.0, QColor(7, 16, 24, 0))
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QBrush(glow))
+        painter.drawEllipse(cx - 84, cy - 84, 168, 168)
+
+        painter.setBrush(Qt.NoBrush)
+        painter.setPen(QPen(QColor(CYAN_DIM), 1.2))
+        painter.drawEllipse(cx - 72, cy - 72, 144, 144)
+        painter.setPen(QPen(QColor(BORDER), 2))
+        painter.drawEllipse(cx - 60, cy - 60, 120, 120)
+
+        ring_pen = QPen(QColor(CYAN if self.active else CYAN_DIM), 3)
+        painter.setPen(ring_pen)
+        painter.drawArc(
+            int(cx - 67), int(cy - 67), 134, 134,
+            int(self.phase * 16), 92 * 16,
+        )
+        painter.drawArc(
+            int(cx - 67), int(cy - 67), 134, 134,
+            int((self.phase + 180) * 16), 42 * 16,
+        )
+
+        inner = QRadialGradient(cx - 8, cy - 10, 48)
+        inner.setColorAt(0.0, QColor("#d9ffff"))
+        inner.setColorAt(0.25, QColor("#36d9ee"))
+        inner.setColorAt(0.72, QColor("#087b9d"))
+        inner.setColorAt(1.0, QColor("#062d42"))
+        painter.setBrush(QBrush(inner))
+        painter.setPen(QPen(QColor("#79f2ff"), 1))
+        painter.drawEllipse(cx - 34, cy - 34, 68, 68)
+
+        painter.setPen(QColor(TEXT))
+        font = QFont("Segoe UI", 8)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.drawText(
+            int(cx - 80), int(cy + 91), 160, 18,
+            Qt.AlignCenter,
+            "PROCESSING" if self.active else "JARVIS CORE",
+        )
 
 
 class JarvisWindow(QMainWindow):
@@ -354,6 +424,13 @@ class JarvisWindow(QMainWindow):
         provider_layout.addWidget(self.dashboard_model)
         provider_layout.addWidget(self.dashboard_cloud)
 
+        core_panel, core_layout = _panel(
+            "JARVIS Core",
+            "Live visual state of the desktop assistant.",
+        )
+        self.core_orb = CoreOrb()
+        core_layout.addWidget(self.core_orb, alignment=Qt.AlignCenter)
+
         task_panel, task_layout = _panel(
             "Active Work",
             "Your latest task plans and their current state.",
@@ -362,6 +439,7 @@ class JarvisWindow(QMainWindow):
         self.dashboard_tasks.setMinimumHeight(190)
         task_layout.addWidget(self.dashboard_tasks)
         middle.addWidget(provider_panel, 1)
+        middle.addWidget(core_panel, 1)
         middle.addWidget(task_panel, 1)
         layout.addLayout(middle, 1)
 
@@ -572,6 +650,7 @@ class JarvisWindow(QMainWindow):
         self.chat_input.clear()
         self._append_message("user", message)
         self._chat_busy = True
+        self.core_orb.set_active(True)
         self.send_button.setEnabled(False)
         self.global_status.setText("JARVIS IS THINKING")
         self._start_worker(
@@ -586,6 +665,7 @@ class JarvisWindow(QMainWindow):
         self._last_assistant_text = text
         self._append_message("assistant", text)
         self._chat_busy = False
+        self.core_orb.set_active(False)
         self.send_button.setEnabled(True)
         self.global_status.setText("SYSTEM READY")
         if self.voice_replies.isChecked():
@@ -599,6 +679,7 @@ class JarvisWindow(QMainWindow):
     def _on_chat_error(self, error: str):
         self._append_message("assistant", f"I couldn't complete that request: {error}")
         self._chat_busy = False
+        self.core_orb.set_active(False)
         self.send_button.setEnabled(True)
         self.global_status.setText("SYSTEM READY")
 
