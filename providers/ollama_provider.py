@@ -37,6 +37,8 @@ class OllamaProvider(AIProvider):
             *[dict(item) for item in messages],
         ]
         tool_definitions = tools or []
+        total_tool_calls = 0
+        max_tool_calls = 12
 
         for round_index in range(max_tool_rounds + 1):
             response = self.client.chat(
@@ -51,14 +53,11 @@ class OllamaProvider(AIProvider):
             if not tool_calls:
                 return (getattr(assistant_message, "content", "") or "").strip()
 
-            if round_index >= max_tool_rounds:
+            if round_index >= max_tool_rounds or executor is None:
                 return (
-                    "I reached the tool-execution limit for this request. "
-                    "The task was stopped safely."
+                    "I reached the tool-execution limit or the tool executor "
+                    "is unavailable. The task was stopped safely."
                 )
-
-            if executor is None:
-                return "A tool was requested, but no tool executor is available."
 
             if hasattr(assistant_message, "model_dump"):
                 conversation.append(
@@ -68,6 +67,13 @@ class OllamaProvider(AIProvider):
                 conversation.append(assistant_message)
 
             for call in tool_calls:
+                total_tool_calls += 1
+                if total_tool_calls > max_tool_calls:
+                    return (
+                        "I reached the maximum number of tool calls for this "
+                        "request. The task was stopped safely."
+                    )
+
                 function = getattr(call, "function", None)
                 tool_name = getattr(function, "name", None)
                 arguments = getattr(function, "arguments", {}) or {}
