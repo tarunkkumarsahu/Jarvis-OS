@@ -1,6 +1,6 @@
 import unittest
 
-from voice.wake_word import find_wake_model_key, is_wake_score_triggered
+from voice.wake_word_utils import find_wake_model_key, is_wake_score_triggered
 
 
 class WakeWordHelperTests(unittest.TestCase):
@@ -35,7 +35,7 @@ class WakeWordHelperTests(unittest.TestCase):
 
     def test_threshold_is_bounded(self):
         self.assertTrue(is_wake_score_triggered({"jarvis": 0.99}, "jarvis", 5.0))
-        self.assertFalse(is_wake_score_triggered({"jarvis": 0.01}, "jarvis", -1.0) is False)
+        self.assertTrue(is_wake_score_triggered({"jarvis": 0.01}, "jarvis", -1.0))
 
 
 if __name__ == "__main__":
