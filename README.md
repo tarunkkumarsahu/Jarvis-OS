@@ -824,3 +824,12 @@ The next milestone is being developed on [`feature/v2-memory-intelligence`](http
 It adds a local SQLite knowledge store with FTS5 keyword search (and a LIKE fallback), tagged/category-based notes, bounded retrieval before model responses, and CLI commands to save, search, list, recall, and delete memories. This is full-text retrieval, not embedding-based semantic search.
 
 See [Phase 02: Local Knowledge Memory](docs/PHASE_02_MEMORY.md) for commands, privacy behaviour, and limitations.
+
+
+## V2 Development: Task Orchestration
+
+The next milestone is the **feature/v2-task-orchestration** branch, based on the local knowledge memory branch.
+
+Phase 03 adds validated model-generated task plans, persistent task and step state, bounded sequential execution, and application-owned tool permissions. Plans can use the existing read-only tools; creation of new text artifacts under generated/ is approval-gated and cannot overwrite existing files.
+
+See [Phase 03: Task Orchestration](docs/PHASE_03_TASK_ORCHESTRATION.md) for task commands, the permission model, and current limitations.
